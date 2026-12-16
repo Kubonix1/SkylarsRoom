@@ -107,6 +107,7 @@
   .btn-primary:disabled{opacity:.55;cursor:wait}
   .btn-ghost{background:var(--surface2);color:var(--ink);border:1.5px solid var(--line)}
   .btn-dark{background:var(--ink);color:#fff}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
   /* ---- live movement animation ---- */
   .anim-stage{margin-top:6px;border:3px solid var(--line);border-radius:20px;padding:18px 14px 12px;overflow:hidden;position:relative;
     background:
@@ -230,29 +231,45 @@
   .big-stop:active{background:var(--stop-dark)}
   /* ---- live video: bridge camera to guest ---- */
   body.guest-mode .anim-card{position:static}
-  /* Full view, full width: the card breaks out of the 980px column to the
-     edges of the screen (6px gutter), and the frame is sized from the
+  /* As wide as possible: the card breaks out of the 980px column and runs
+     edge to edge across the whole screen — no gutter, no side padding,
+     no side borders eating into the picture. The frame is sized from the
      stream's real aspect ratio (--video-ar, set in JS from the video's
-     own dimensions) as large as the screen allows — full width, capped
-     only by viewport height so the whole picture fits. object-fit:contain
-     means nothing is ever cropped: she sees exactly what her camera sees,
-     so staying in frame is easy. Not sticky on purpose: at this size a
-     pinned video would cover the controls, which sit below it. */
-  .video-card{position:static;width:calc(100vw - 12px);margin-left:calc(50% - 50vw + 6px);padding:10px 10px 12px}
-  .video-card h2{font-size:22px;margin-bottom:8px}
-  .video-frame{--video-ar:1.7778;position:relative;border:3px solid var(--line);border-radius:20px;overflow:hidden;background:#2e0838;
-    width:min(100%,calc(84vh * var(--video-ar)));width:min(100%,calc(84dvh * var(--video-ar)));
-    aspect-ratio:16/9;max-height:84vh;max-height:84dvh;margin:0 auto}
+     own dimensions) at full screen width, capped only by the full
+     viewport height so the whole picture still fits on screen at once
+     (on a phone that cap never bites: the feed is simply screen-wide).
+     object-fit:contain means nothing is ever cropped. Not sticky on
+     purpose: at this size a pinned video would cover the controls,
+     which sit below it. */
+  .video-card{position:static;width:100vw;margin-left:calc(50% - 50vw);padding:10px 0 12px;
+    border-left:0;border-right:0;border-radius:0}
+  .video-card h2{font-size:22px;margin-bottom:8px;padding:0 12px}
+  .video-frame{--video-ar:1.3333;position:relative;border-top:3px solid var(--line);border-bottom:3px solid var(--line);overflow:hidden;background:#2e0838;
+    width:min(100%,calc(100vh * var(--video-ar)));width:min(100%,calc(100dvh * var(--video-ar)));
+    aspect-ratio:4/3;max-height:100vh;max-height:100dvh;margin:0 auto}
   .video-frame video{width:100%;height:100%;display:block;object-fit:contain;background:#2e0838}
   .live-badge{position:absolute;top:10px;left:10px;background:var(--stop);color:#fff;font-weight:900;font-size:12.5px;
     letter-spacing:.1em;padding:6px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .sound-btn{position:absolute;right:10px;bottom:10px;z-index:2;appearance:none;border:2px solid #fff;border-radius:999px;
+    background:rgba(46,8,56,.85);color:#fff;font-family:inherit;font-weight:900;font-size:14px;padding:10px 14px;cursor:pointer;min-height:44px;
+    box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .sound-btn:active{transform:scale(.97)}
+  .mic-badge{position:absolute;top:10px;left:10px;z-index:2;background:rgba(46,8,56,.85);color:#fff;font-weight:900;font-size:12.5px;
+    letter-spacing:.04em;padding:6px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .mic-badge.muted{background:var(--stop)}
   .video-waiting{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;
     color:#f9dff8;font-family:"Baloo 2",cursive;font-size:clamp(18px,5vw,24px);font-weight:800;line-height:1.3}
-  /* Her own preview gets the same full-view treatment (--preview-ar set
-     in JS), so what she frames herself in is exactly what the lobby sees. */
-  .camera-preview{--preview-ar:1.7778;margin:12px auto 0;border:2px solid var(--line);border-radius:16px;overflow:hidden;background:#2e0838;
-    width:min(100%,calc(70vh * var(--preview-ar)));width:min(100%,calc(70dvh * var(--preview-ar)));
-    aspect-ratio:16/9;max-height:70vh;max-height:70dvh}
+  .video-card .small{padding:0 12px}
+  /* Her own preview gets the same as-wide-as-possible treatment: it breaks
+     out of the card's padding to the edges of the screen (6px gutter),
+     capped only by full viewport height, so what she frames herself in
+     is exactly what the lobby sees, at the same width. Centred with
+     left/transform rather than margins so it stays centred even when
+     the height cap makes it narrower than the screen on a wide display. */
+  .camera-preview{--preview-ar:1.3333;position:relative;left:50%;transform:translateX(-50%);
+    margin-top:12px;border:2px solid var(--line);border-radius:16px;overflow:hidden;background:#2e0838;
+    width:min(calc(100vw - 12px),calc(100vh * var(--preview-ar)));width:min(calc(100vw - 12px),calc(100dvh * var(--preview-ar)));
+    aspect-ratio:4/3;max-height:100vh;max-height:100dvh}
   .camera-preview video{width:100%;height:100%;display:block;object-fit:contain}
   .camera-preview video.mirrored{transform:scaleX(-1)}
   /* ---- lobby: many watchers, one controller ---- */
@@ -326,18 +343,20 @@
     <div id="bridgePanel" hidden>
       <ol class="remote-steps">
         <li>Connect Bluetooth to her machine below — this phone is the bridge, so keep it near her, awake, with this page open.</li>
-        <li>Turn the camera on and frame yourself — everyone in the lobby watches this live feed. Video only, no microphone, nothing recorded.</li>
+        <li>Turn the camera and mic on and frame yourself — everyone in the lobby watches and hears this live feed. You can mute the mic any time, and nothing is recorded.</li>
         <li>After they've paid, set the lobby timer and the controller's max speed.</li>
         <li>Open the lobby. Send watchers this page's link plus the watch code. Send the one controller the watch code <em>and</em> the one-time controller code.</li>
       </ol>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        <button class="btn btn-primary" id="cameraBtn">Turn camera on 📷</button>
+        <button class="btn btn-primary" id="cameraBtn">Turn camera + mic on 📷🎙️</button>
+        <button class="btn btn-ghost" id="micBtn" hidden aria-pressed="false">🎙️ Mute mic</button>
         <button class="btn btn-ghost" id="flipCameraBtn" hidden>Flip camera</button>
       </div>
       <div class="camera-preview" id="cameraPreviewBox" hidden>
-        <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins"></video>
+        <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins; the preview itself stays muted so there is no feedback"></video>
+        <span class="mic-badge" id="micBadge" hidden>🎙️ Mic live — lobby can hear you</span>
       </div>
-      <p class="small" id="cameraStatus" style="margin:8px 0 0">Camera is off. The lobby sees nothing until you turn it on and people join with the codes.</p>
+      <p class="small" id="cameraStatus" style="margin:8px 0 0">Camera and mic are off. The lobby sees and hears nothing until you turn them on and people join with the codes.</p>
       <div class="remote-fields">
         <label>Controller max speed
           <select id="capSelect">
@@ -369,7 +388,7 @@
           <div class="code-label">Watch code — for every watcher</div>
           <div class="room-code" id="watchCode">—</div>
           <button class="btn btn-ghost" id="copyWatchCodeBtn">Copy watch code</button>
-          <p class="small" style="margin:10px 0 0">Watchers enter this with the page link. They see you live and watch her move — no controls.</p>
+          <p class="small" style="margin:10px 0 0">Watchers enter this with the page link. They see and hear you live and watch her move — no controls.</p>
         </div>
         <div class="code-box">
           <div class="code-label">Controller code — one person, once</div>
@@ -400,7 +419,7 @@
         <button class="btn btn-primary" id="joinBtn">Enter Skylar's lobby <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg28" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#ffb3fd"/><stop offset="100%" stop-color="#fe40f8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg28)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg28)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
         <button class="btn btn-ghost" id="leaveBtn" hidden>Leave</button>
       </div>
-      <p class="small" style="margin:10px 0 0">Watchers see Skylar live and watch her move, with no controls. The one controller also gets every control below running her real machine — speed, patterns, position, all of it — up to the max speed and clock her bridge phone set. 100% needs her approval each time.</p>
+      <p class="small" style="margin:10px 0 0">Watchers see and hear Skylar live and watch her move, with no controls. The one controller also gets every control below running her real machine — speed, patterns, position, all of it — up to the max speed and clock her bridge phone set. 100% needs her approval each time.</p>
     </div>
 
     <div class="remote-status" id="remoteStatus" aria-live="polite">Local control — this phone runs her directly. ♡</div>
@@ -418,8 +437,9 @@
   <section class="card video-card" id="videoCard" hidden aria-labelledby="video-title">
     <h2 id="video-title">Watch Skylar live <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg30" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#fff5fe"/><stop offset="48%" stop-color="#f9dff8"/><stop offset="100%" stop-color="#ffb3fd"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></h2>
     <div class="video-frame" id="videoFrame">
-      <video id="guestVideo" autoplay muted playsinline aria-label="Live video of Skylar from her bridge phone"></video>
+      <video id="guestVideo" autoplay muted playsinline aria-label="Live video and sound of Skylar from her bridge phone"></video>
       <span class="live-badge" id="liveBadge" hidden>● LIVE</span>
+      <button class="sound-btn" id="soundBtn" hidden aria-pressed="false">🔇 Tap for sound</button>
       <div class="video-waiting" id="videoWaiting">Skylar's camera appears here<br>once you're connected ♡</div>
     </div>
     <p class="small" id="videoStatus" style="margin:10px 0 0;text-align:center">Waiting to connect…</p>
@@ -2626,7 +2646,7 @@
     burstTimer:null, burstRequestTimer:null, sessionTimer:null, tickTimer:null,
     tickCount:0, ending:false, joining:false, joinTimer:null,
     lastBroadcastAt:0, broadcastTimer:null, cmdTimes:[], lastBurstRequestAt:0,
-    lastCapNoticeAt:0, wakeLock:null, cameraStream:null, cameraFacing:'user',
+    lastCapNoticeAt:0, wakeLock:null, cameraStream:null, cameraFacing:'user', micMuted:false, soundOn:true,
     videoLive:false, watcherCountRemote:0, controllerNameRemote:''
   };
 
@@ -2702,9 +2722,25 @@
     $('videoCard').hidden = remote.role !== 'guest';
     $('liveBadge').hidden = !remote.videoLive;
     $('videoWaiting').hidden = remote.videoLive;
-    $('cameraBtn').textContent = remote.cameraStream ? 'Turn camera off' : 'Turn camera on 📷';
+    $('cameraBtn').textContent = remote.cameraStream ? 'Turn camera + mic off' : 'Turn camera + mic on 📷🎙️';
     $('flipCameraBtn').hidden = !remote.cameraStream;
     $('cameraPreviewBox').hidden = !remote.cameraStream;
+    var micTrack = remote.cameraStream ? remote.cameraStream.getAudioTracks()[0] : null;
+    $('micBtn').hidden = !remote.cameraStream;
+    $('micBtn').disabled = !micTrack;
+    $('micBtn').textContent = !micTrack ? '🎙️ Mic unavailable'
+      : (remote.micMuted ? '🎙️ Unmute mic' : '🎙️ Mute mic');
+    $('micBtn').setAttribute('aria-pressed', remote.micMuted ? 'true' : 'false');
+    var micBadge = $('micBadge');
+    micBadge.hidden = !remote.cameraStream;
+    micBadge.classList.toggle('muted', !micTrack || remote.micMuted);
+    micBadge.textContent = !micTrack ? '🎙️ No mic — video only'
+      : (remote.micMuted ? '🔇 Mic muted — lobby cannot hear you' : '🎙️ Mic live — lobby can hear you');
+    var guestStream = $('guestVideo').srcObject;
+    var guestHasAudio = !!(guestStream && guestStream.getAudioTracks && guestStream.getAudioTracks().length);
+    $('soundBtn').hidden = !(remote.role === 'guest' && remote.videoLive && guestHasAudio);
+    $('soundBtn').textContent = $('guestVideo').muted ? '🔇 Tap for sound' : '🔊 Sound on';
+    $('soundBtn').setAttribute('aria-pressed', $('guestVideo').muted ? 'false' : 'true');
   }
 
   function renderRoster(){
@@ -2937,7 +2973,7 @@
       return;
     }
     if (!remote.cameraStream){
-      remoteStatus('Turn the camera on first — the lobby watches you live.');
+      remoteStatus('Turn the camera + mic on first — the lobby watches and hears you live.');
       log('Lobby not opened: camera is off.');
       return;
     }
@@ -3551,36 +3587,72 @@
       return;
     }
     var facing = remote.cameraFacing;
-    // Match the phone's orientation instead of forcing landscape: asking
-    // an upright phone for 960x540 makes it crop to a narrow slice of
-    // what the camera actually sees. Same pixel count either way round.
+    // Widest image the camera can give: phone sensors are natively 4:3,
+    // so ask for that full frame (3:4 with the phone upright) instead of
+    // a tall 9:16 slice, which crops away both sides of what the camera
+    // actually sees. Match the phone's orientation instead of forcing
+    // landscape — asking an upright phone for a landscape frame makes it
+    // crop to a narrow slice too.
     var portrait = window.innerHeight >= window.innerWidth;
+    // Modest size on purpose: the bridge phone sends a separate copy
+    // of this feed to every watcher, so smaller keeps the lobby smooth.
+    var videoConstraints = { facingMode:{ideal:facing},
+      width:{ideal:portrait ? 720 : 960}, height:{ideal:portrait ? 960 : 720},
+      aspectRatio:{ideal:portrait ? 0.75 : 1.3333} };
+    // The mic rides in the same stream, so every lobby member hears her
+    // too. Echo cancellation and noise suppression stay off: nobody
+    // sends audio back (so there is no echo to cancel), and suppression
+    // would gate out exactly the quiet sounds the lobby wants to hear.
+    // Auto gain stays on so she is audible from across the room. If the
+    // mic is denied or missing, fall back to video-only rather than
+    // losing the feed entirely.
     navigator.mediaDevices.getUserMedia({
-      // Modest size on purpose: the bridge phone sends a separate copy
-      // of this feed to every watcher, so smaller keeps the lobby smooth.
-      video:{ facingMode:{ideal:facing},
-        width:{ideal:portrait ? 540 : 960}, height:{ideal:portrait ? 960 : 540} },
-      audio:false
+      video:videoConstraints,
+      audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:true, channelCount:1 }
+    }).catch(function(){
+      return navigator.mediaDevices.getUserMedia({video:videoConstraints, audio:false});
     }).then(function(stream){
+      // Zoom all the way out where the phone exposes zoom (on some
+      // phones that reaches the ultra-wide lens), for the widest field
+      // of view it can offer. Best-effort: plenty of browsers don't
+      // expose zoom at all, and the 4:3 frame above still applies.
+      try {
+        var track = stream.getVideoTracks()[0];
+        var caps = track && track.getCapabilities ? track.getCapabilities() : null;
+        if (track && caps && caps.zoom && typeof caps.zoom.min === 'number' && track.applyConstraints){
+          var zoomed = track.applyConstraints({advanced:[{zoom:caps.zoom.min}]});
+          if (zoomed && zoomed.catch) zoomed.catch(function(){});
+        }
+      } catch (e) { /* widest-zoom is best-effort */ }
       if (remote.cameraStream){
         remote.cameraStream.getTracks().forEach(function(t){ t.stop(); });
       }
       remote.cameraStream = stream;
+      // Her mute choice survives a camera flip; the preview element
+      // itself stays muted so the mic never feeds back through it.
+      var micTrack = stream.getAudioTracks()[0];
+      if (micTrack) micTrack.enabled = !remote.micMuted;
       var preview = $('cameraPreview');
       preview.srcObject = stream;
       preview.classList.toggle('mirrored', facing === 'user');
       var playPromise = preview.play();
       if (playPromise && playPromise.catch) playPromise.catch(function(){});
+      var micNote = !micTrack
+        ? 'The microphone did not start, so this feed is video only — allow microphone access for this page, then turn the camera off and back on to add sound.'
+        : (remote.micMuted
+          ? 'Your mic is muted — tap Unmute mic when you want the lobby to hear you.'
+          : 'Your mic is live — everyone in the lobby can hear you. Tap Mute mic any time.');
       $('cameraStatus').textContent = 'Camera live (' + (facing === 'user' ? 'front' : 'back') +
-        ') — only you see this preview until people join, then the whole lobby watches this feed. Video only, no microphone.';
-      log('Bridge camera on (' + facing + ') — lobby feed ready.');
+        ', widest view) — only you see this preview until people join, then the whole lobby watches and hears this feed. ' + micNote;
+      log('Bridge camera on (' + facing + ')' +
+        (micTrack ? (remote.micMuted ? ', mic muted' : ', mic live') : ', no mic') + ' — lobby feed ready.');
       admittedEntries().forEach(function(entry){ startVideoCallToPeer(entry.conn.peer); });
       remoteBroadcastState(true);
       updateRemoteUI();
     }).catch(function(e){
       $('cameraStatus').textContent = 'Camera did not start: ' + (e && e.message ? e.message : e) +
-        ' — allow camera access for this page, then try again.';
-      remoteStatus('Camera permission needed before the lobby can watch — allow it and tap Turn camera on again.');
+        ' — allow camera (and microphone) access for this page, then try again.';
+      remoteStatus('Camera permission needed before the lobby can watch — allow it and tap Turn camera + mic on again.');
       log('Camera failed: ' + (e && e.message ? e.message : e));
       updateRemoteUI();
     });
@@ -3596,7 +3668,7 @@
     }
     $('cameraPreview').srcObject = null;
     remote.videoLive = false;
-    $('cameraStatus').textContent = 'Camera is off. The lobby sees nothing until you turn it on and people join with the codes.';
+    $('cameraStatus').textContent = 'Camera and mic are off. The lobby sees and hears nothing until you turn them on and people join with the codes.';
     updateRemoteUI();
   }
   function startVideoCallToPeer(peerId){
@@ -3632,7 +3704,7 @@
     call.on('error', function(err){
       log('Video feed error (' + (entry.name || peerId) + '): ' + (err && err.message ? err.message : err));
     });
-    log('Live camera feed sent to ' + (entry.name || peerId) + ' (' + entry.role + ').');
+    log('Live camera' + (remote.cameraStream.getAudioTracks().length ? ' + mic' : '') + ' feed sent to ' + (entry.name || peerId) + ' (' + entry.role + ').');
   }
   function handleIncomingCall(call){
     if (remote.role !== 'guest' || call.peer !== remote.bridgePeerId){
@@ -3646,16 +3718,33 @@
       var video = $('guestVideo');
       video.srcObject = stream;
       remote.videoLive = true;
-      $('videoStatus').textContent = remote.myRole === 'controller'
+      var hasAudio = stream.getAudioTracks().length > 0;
+      // Sound on by default so the lobby hears her, unless this guest
+      // muted it earlier. Browsers may block unmuted autoplay; if they
+      // do, fall back to muted playback and point at the sound button
+      // (one tap is a user gesture, so unmuting then always works).
+      video.muted = !remote.soundOn || !hasAudio;
+      $('videoStatus').textContent = (remote.myRole === 'controller'
         ? 'Live from Skylar\'s bridge phone ♥ — controls below are running her real machine.'
-        : 'Live from Skylar\'s bridge phone ♥ — watching only, the controller runs her machine.';
+        : 'Live from Skylar\'s bridge phone ♥ — watching only, the controller runs her machine.') +
+        (hasAudio ? '' : ' Her mic is not on, so this feed is video only.');
       var playPromise = video.play();
       if (playPromise && playPromise.catch){
-        playPromise.catch(function(){
-          $('videoStatus').textContent = 'Tap the video to start Skylar\'s live feed ♥';
+        playPromise.catch(function(err){
+          if (err && err.name === 'NotAllowedError' && !video.muted){
+            video.muted = true;
+            $('videoStatus').textContent = 'Live from Skylar ♥ — tap “Tap for sound” on the video to hear her.';
+            var retry = video.play();
+            if (retry && retry.catch) retry.catch(function(){
+              $('videoStatus').textContent = 'Tap the video to start Skylar\'s live feed ♥';
+            });
+          } else if (video.paused){
+            $('videoStatus').textContent = 'Tap the video to start Skylar\'s live feed ♥';
+          }
+          updateRemoteUI();
         });
       }
-      log('Live video from Skylar received.');
+      log('Live ' + (hasAudio ? 'video and audio' : 'video') + ' from Skylar received.');
       updateRemoteUI();
     });
     call.on('close', function(){
@@ -3672,7 +3761,38 @@
   }
   $('guestVideo').addEventListener('click', function(){
     var video = $('guestVideo');
-    if (video.srcObject && video.paused) video.play();
+    if (!video.srcObject) return;
+    if (video.paused){
+      var p = video.play();
+      if (p && p.catch) p.catch(function(){});
+    } else if (video.muted && remote.soundOn){
+      // Autoplay was blocked earlier; this tap is the gesture that
+      // lets the sound through.
+      video.muted = false;
+      updateRemoteUI();
+    }
+  });
+  $('soundBtn').addEventListener('click', function(){
+    var video = $('guestVideo');
+    remote.soundOn = video.muted;
+    video.muted = !remote.soundOn;
+    if (remote.soundOn && video.paused){
+      var p = video.play();
+      if (p && p.catch) p.catch(function(){});
+    }
+    updateRemoteUI();
+  });
+  $('micBtn').addEventListener('click', function(){
+    if (!remote.cameraStream) return;
+    var track = remote.cameraStream.getAudioTracks()[0];
+    if (!track) return;
+    remote.micMuted = !remote.micMuted;
+    track.enabled = !remote.micMuted;
+    $('cameraStatus').textContent = remote.micMuted
+      ? 'Mic muted 🔇 — the lobby still sees you, but cannot hear you.'
+      : 'Mic live 🎙️ — everyone in the lobby can hear you.';
+    log(remote.micMuted ? 'Bridge mic muted.' : 'Bridge mic unmuted.');
+    updateRemoteUI();
   });
 
   // ---- Remote controls wiring ----
@@ -3731,7 +3851,7 @@
       stopCamera();
       if (wasLive){
         broadcastLobby({type:'videoOff'});
-        remoteStatus('Camera off — the lobby\'s feed is cut. Lobby stays live until the clock or your big STOP.');
+        remoteStatus('Camera and mic off — the lobby\'s feed is cut. Lobby stays live until the clock or your big STOP.');
         remoteBroadcastState(true);
       }
     } else {
