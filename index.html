@@ -255,10 +255,27 @@
   .video-frame video{width:100%;height:100%;display:block;object-fit:contain;background:#2e0838}
   .live-badge{position:absolute;top:10px;left:10px;background:var(--stop);color:#fff;font-weight:900;font-size:12.5px;
     letter-spacing:.1em;padding:6px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
-  .sound-btn{position:absolute;right:10px;bottom:10px;z-index:2;appearance:none;border:2px solid #fff;border-radius:999px;
+  .sound-btn,.beauty-btn{position:absolute;right:10px;bottom:10px;z-index:2;appearance:none;border:2px solid #fff;border-radius:999px;
     background:rgba(46,8,56,.85);color:#fff;font-family:inherit;font-weight:900;font-size:14px;padding:10px 14px;cursor:pointer;min-height:44px;
     box-shadow:0 6px 16px rgba(0,0,0,.35)}
-  .sound-btn:active{transform:scale(.97)}
+  .sound-btn:active,.beauty-btn:active{transform:scale(.97)}
+  .beauty-btn.off{opacity:.72}
+  /* Beauty-filter strength, in the lobby dropdown beside the camera
+     buttons. The heart-thumb range styling is shared with the speed
+     slider; this row just keeps label, slider and value on one line. */
+  .beauty-row{display:flex;align-items:center;gap:10px;margin-top:10px;background:var(--surface3);
+    border:1.5px solid var(--line);border-radius:16px;padding:6px 14px}
+  .beauty-row label{font-weight:900;font-size:14px;white-space:nowrap}
+  .beauty-row input[type=range]{flex:1 1 auto;min-width:0;height:40px}
+  .beauty-row b{font-family:"Baloo 2",cursive;font-size:17px;min-width:42px;text-align:right}
+  .beauty-row.disabled{opacity:.55}
+  /* The raw camera the beauty filter reads from. It must stay rendered
+     (not display:none) so the browser keeps decoding its frames, but
+     she never sees it — her preview shows the filtered feed instead. */
+  .beauty-source{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1}
+  /* Fallback for a browser with no canvas capture: the preview still
+     gets the soft-glow look, even though the lobby would see raw. */
+  .camera-preview video.beauty-css{filter:brightness(1.1) contrast(.96) saturate(1.16)}
   .mic-badge{position:absolute;top:10px;left:10px;z-index:2;background:rgba(46,8,56,.85);color:#fff;font-weight:900;font-size:12.5px;
     letter-spacing:.04em;padding:6px 10px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.35)}
   .mic-badge.muted{background:var(--stop)}
@@ -562,7 +579,14 @@
         <button class="btn btn-primary" id="cameraBtn">Turn camera + mic on 📷🎙️</button>
         <button class="btn btn-ghost" id="micBtn" hidden aria-pressed="false">🎙️ Mute mic</button>
         <button class="btn btn-ghost" id="flipCameraBtn" hidden>Flip to rear camera</button>
+        <button class="btn btn-ghost" id="beautyBtn" aria-pressed="true">✨ Beauty filter: on</button>
       </div>
+      <div class="beauty-row" id="beautyRow">
+        <label for="beautyStrength">✨ Soft glow</label>
+        <input type="range" id="beautyStrength" min="0" max="100" step="1" value="65" aria-label="Beauty filter strength">
+        <b id="beautyStrengthValue">65%</b>
+      </div>
+      <p class="small" style="margin:8px 0 0">The beauty filter smooths and brightens you with a soft pink glow, like your phone camera does — and it is baked into the feed itself, so the lobby sees the filtered you, not the raw camera. Your preview shows that same filtered feed, mirrored for you. Slide it up for more glow, or tap the filter button to turn it off.</p>
       <p class="small" id="cameraStatus" style="margin:8px 0 0">Camera and mic are off. The lobby sees and hears nothing until you turn them on and people join with the codes.</p>
       <div class="remote-fields">
         <label>Controller max speed
@@ -680,7 +704,10 @@
         <div class="camera-preview" id="cameraPreviewBox" hidden>
           <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins; the preview itself stays muted so there is no feedback"></video>
           <span class="mic-badge" id="micBadge" hidden>🎙️ Mic live — lobby can hear you</span>
+          <button class="beauty-btn" id="beautyOverlayBtn" aria-pressed="true">✨ Beauty on</button>
         </div>
+        <!-- Raw camera frames for the beauty filter to read; never shown. -->
+        <video class="beauty-source" id="beautySource" autoplay muted playsinline aria-hidden="true" tabindex="-1"></video>
       </div>
 
   <section class="card controller" aria-labelledby="ctrl-title">
@@ -1309,6 +1336,7 @@
         <li>Open the <strong>Skylar's lobby</strong> dropdown and tap <strong>I'm the bridge</strong>. Keep this phone near her, awake, with this page open — it is the bridge for the whole session.</li>
         <li>Tap <strong>Connect Bluetooth</strong> in the dropdown to connect her machine. This needs Chrome on Android; the badge under the button says whether this browser can do it.</li>
         <li>Tap <strong>Turn camera + mic on</strong> and frame yourself in the preview under the dropdown. <strong>Flip to rear camera</strong> swaps between selfie and rear camera, and <strong>Mute mic</strong> cuts your sound any time. Nothing is recorded.</li>
+        <li>The <strong>✨ Beauty filter</strong> is on by default: a soft-glow smoothing filter, like your phone camera's, baked into the feed itself — the lobby sees the filtered you, and your preview shows that same filtered feed, mirrored for you. Use the <strong>Soft glow</strong> slider in the dropdown for more or less, tap <strong>✨ Beauty on</strong> on the preview (or the filter button in the dropdown) to turn it off, and it keeps working when you flip cameras.</li>
         <li>Set the <strong>controller max speed</strong> and the <strong>lobby length</strong>, then tap <strong>Open lobby</strong>.</li>
         <li>Send watchers this page's link plus the <strong>watch code</strong>. Send the one controller the watch code <em>and</em> the one-time <strong>controller code</strong>. The dropdown folds itself away once someone is in, so the camera and controls get the whole screen — reopen it any time for the codes and the roster.</li>
         <li>100% is never on the cap. If the controller asks for it, an approval box pops up: approve and she gets 20 seconds at 100%, then drops back to your cap. Deny and nothing changes.</li>
@@ -2931,6 +2959,7 @@
     lastBroadcastAt:0, broadcastTimer:null, cmdTimes:[], lastBurstRequestAt:0,
     lastCapNoticeAt:0, wakeLock:null, cameraStream:null, cameraFacing:'user', cameraDeviceId:'',
     cameraSwitching:false, cameraRequestSeq:0, micMuted:false, soundOn:true,
+    beautyOn:true, beautyStrength:65, beautyStream:null, beautySupported:true,
     videoLive:false, watcherCountRemote:0, controllerNameRemote:''
   };
 
@@ -3052,6 +3081,15 @@
     micBadge.classList.toggle('muted', !micTrack || remote.micMuted);
     micBadge.textContent = !micTrack ? '🎙️ No mic — video only'
       : (remote.micMuted ? '🔇 Mic muted — lobby cannot hear you' : '🎙️ Mic live — lobby can hear you');
+    $('beautyBtn').textContent = remote.beautyOn ? '✨ Beauty filter: on' : '✨ Beauty filter: off';
+    $('beautyBtn').setAttribute('aria-pressed', remote.beautyOn ? 'true' : 'false');
+    var beautyOverlay = $('beautyOverlayBtn');
+    beautyOverlay.textContent = remote.beautyOn ? '✨ Beauty on' : '✨ Beauty off';
+    beautyOverlay.classList.toggle('off', !remote.beautyOn);
+    beautyOverlay.setAttribute('aria-pressed', remote.beautyOn ? 'true' : 'false');
+    $('beautyRow').classList.toggle('disabled', !remote.beautyOn);
+    $('beautyStrength').disabled = !remote.beautyOn;
+    $('beautyStrengthValue').textContent = remote.beautyStrength + '%';
     var guestStream = $('guestVideo').srcObject;
     var guestHasAudio = !!(guestStream && guestStream.getAudioTracks && guestStream.getAudioTracks().length);
     $('soundBtn').hidden = !(remote.role === 'guest' && remote.videoLive && guestHasAudio);
@@ -4249,6 +4287,188 @@
     }
     return attempt();
   }
+  // ---- Beauty filter: soft-glow smoothing baked into the feed ----
+  // A website cannot borrow the phone camera app's own beauty filter,
+  // so the Room runs its own: the raw camera plays into a hidden video
+  // element, each frame is redrawn on a canvas — brightened, gently
+  // desharpened by blending in a blurred copy of itself (that blend is
+  // what smooths skin and softens tired lines), lifted with a screen
+  // glow, and warmed with a pink tint — and that canvas, plus the mic,
+  // is the stream sent to the lobby. Her preview shows the same
+  // filtered stream, so what she sees is exactly what they see. The
+  // canvas is never mirrored; only her preview is, as before, so guests
+  // still see her the right way round.
+  var beautyCanvas = document.createElement('canvas');
+  var beautyCtx = beautyCanvas.getContext('2d');
+  var beautySmall = document.createElement('canvas');
+  var beautySmallCtx = beautySmall.getContext('2d');
+  beautyCanvas.width = 720; beautyCanvas.height = 960;
+  beautySmall.width = 180; beautySmall.height = 240;
+  var beautyLoopSeq = 0;
+  var beautyRaf = 0;
+  var beautyWatchdog = null;
+  var beautyLastDrawAt = 0;
+  function beautyCanvasSupported(){
+    return !!(beautyCanvas.captureStream && window.MediaStream);
+  }
+  function drawBeautyFrame(){
+    var source = $('beautySource');
+    if (!source || source.readyState < 2 || !source.videoWidth) return false;
+    var w = source.videoWidth, h = source.videoHeight;
+    if (beautyCanvas.width !== w || beautyCanvas.height !== h){
+      beautyCanvas.width = w; beautyCanvas.height = h;
+      beautySmall.width = Math.max(2, Math.round(w / 4));
+      beautySmall.height = Math.max(2, Math.round(h / 4));
+    }
+    var s = Math.max(0, Math.min(1, remote.beautyStrength / 100));
+    var ctx = beautyCtx;
+    // Base frame: brighter, a touch less contrast (harsh contrast is
+    // what makes skin look worn), a little more colour.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.filter = 'brightness(' + (1 + 0.11 * s).toFixed(3) + ') contrast(' +
+      (1 - 0.04 * s).toFixed(3) + ') saturate(' + (1 + 0.16 * s).toFixed(3) + ')';
+    ctx.drawImage(source, 0, 0, w, h);
+    // A quarter-size copy of the frame: scaling it back up is itself a
+    // strong, cheap blur, and it is the smoothing layer.
+    var sctx = beautySmallCtx;
+    sctx.globalCompositeOperation = 'source-over';
+    sctx.globalAlpha = 1;
+    sctx.filter = 'brightness(' + (1 + 0.08 * s).toFixed(3) + ') saturate(' +
+      (1 + 0.08 * s).toFixed(3) + ')';
+    sctx.drawImage(source, 0, 0, beautySmall.width, beautySmall.height);
+    // Smoothing blend, drawn slightly oversized so the blur never
+    // thins out at the edges of the frame.
+    ctx.filter = 'blur(' + Math.round(2 + 5 * s) + 'px)';
+    ctx.globalAlpha = 0.55 * s;
+    ctx.drawImage(beautySmall, -10, -10, w + 20, h + 20);
+    // Soft glow: the same blurred copy screened over the top lifts
+    // shadows (under-eye tiredness most of all) without washing out.
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 0.22 * s;
+    ctx.drawImage(beautySmall, -10, -10, w + 20, h + 20);
+    // Warm pink tint, the phone-filter finish.
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    ctx.fillStyle = 'rgba(255,138,196,' + (0.55 * s).toFixed(3) + ')';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.filter = 'none';
+    beautyLastDrawAt = Date.now();
+    return true;
+  }
+  function stopBeautyPipeline(){
+    beautyLoopSeq++;
+    if (beautyRaf) cancelAnimationFrame(beautyRaf);
+    beautyRaf = 0;
+    if (beautyWatchdog){ clearInterval(beautyWatchdog); beautyWatchdog = null; }
+    if (remote.beautyStream){
+      // Only the canvas video track is ours to stop — the mic track in
+      // this stream is the raw camera's own and must keep living.
+      remote.beautyStream.getVideoTracks().forEach(function(t){ t.stop(); });
+      remote.beautyStream = null;
+    }
+    var source = $('beautySource');
+    if (source) source.srcObject = null;
+  }
+  function startBeautyPipeline(rawStream){
+    stopBeautyPipeline();
+    if (!beautyCanvasSupported()){
+      remote.beautySupported = false;
+      return null;
+    }
+    remote.beautySupported = true;
+    var source = $('beautySource');
+    source.srcObject = rawStream;
+    var playPromise = source.play();
+    if (playPromise && playPromise.catch) playPromise.catch(function(){});
+    var track = rawStream.getVideoTracks()[0];
+    var settings = track && track.getSettings ? track.getSettings() : {};
+    if (settings.width && settings.height){
+      beautyCanvas.width = settings.width;
+      beautyCanvas.height = settings.height;
+      beautySmall.width = Math.max(2, Math.round(settings.width / 4));
+      beautySmall.height = Math.max(2, Math.round(settings.height / 4));
+    }
+    drawBeautyFrame();
+    var out = new MediaStream();
+    beautyCanvas.captureStream(24).getVideoTracks().forEach(function(t){ out.addTrack(t); });
+    rawStream.getAudioTracks().forEach(function(t){ out.addTrack(t); });
+    remote.beautyStream = out;
+    var seq = beautyLoopSeq;
+    var lastFrameAt = 0;
+    function frame(now){
+      if (seq !== beautyLoopSeq) return;
+      beautyRaf = requestAnimationFrame(frame);
+      if (now - lastFrameAt < 33) return; // cap near 30fps; senders cap at 24
+      lastFrameAt = now;
+      drawBeautyFrame();
+    }
+    beautyRaf = requestAnimationFrame(frame);
+    // If animation frames pause (page backgrounded), keep the feed
+    // moving at least a little instead of freezing on one frame.
+    beautyWatchdog = setInterval(function(){
+      if (seq !== beautyLoopSeq) return;
+      if (Date.now() - beautyLastDrawAt > 400) drawBeautyFrame();
+    }, 500);
+    return out;
+  }
+  function currentSendStream(){
+    return (remote.beautyOn && remote.beautyStream) ? remote.beautyStream : remote.cameraStream;
+  }
+  // Point her preview and every lobby member at the filtered stream
+  // (or back at the raw camera). Live members swap video tracks in
+  // place with replaceTrack, so toggling mid-session does not drop
+  // and re-ring anyone; the mic track never changes.
+  function applyBeautyToFeed(){
+    if (!remote.cameraStream) return;
+    var stream = remote.beautyOn
+      ? (startBeautyPipeline(remote.cameraStream) || remote.cameraStream)
+      : remote.cameraStream;
+    var preview = $('cameraPreview');
+    preview.srcObject = stream;
+    preview.classList.toggle('mirrored', remote.cameraFacing === 'user');
+    // No canvas capture in this browser: preview still gets the look.
+    preview.classList.toggle('beauty-css', remote.beautyOn && stream === remote.cameraStream);
+    var playPromise = preview.play();
+    if (playPromise && playPromise.catch) playPromise.catch(function(){});
+    var videoTrack = stream.getVideoTracks()[0];
+    admittedEntries().forEach(function(entry){
+      var pc = entry.mediaConn && entry.mediaConn.peerConnection;
+      var sender = null;
+      if (pc && pc.getSenders){
+        pc.getSenders().forEach(function(sd){
+          if (sd.track && sd.track.kind === 'video') sender = sd;
+        });
+      }
+      if (sender && sender.replaceTrack && videoTrack){
+        var replaced = sender.replaceTrack(videoTrack);
+        if (replaced && replaced.catch){
+          replaced.catch(function(){ startVideoCallToPeer(entry.conn.peer); });
+        }
+      } else if (entry.mediaConn){
+        startVideoCallToPeer(entry.conn.peer);
+      }
+    });
+    // Turning off: the raw track is in place everywhere before the
+    // canvas track stops, so nobody's feed cuts out.
+    if (!remote.beautyOn) stopBeautyPipeline();
+  }
+  function setBeauty(on){
+    remote.beautyOn = !!on;
+    if (remote.cameraStream){
+      applyBeautyToFeed();
+      $('cameraStatus').textContent = remote.beautyOn
+        ? (remote.beautySupported
+          ? '✨ Beauty filter on — soft-glow smoothing is baked into the feed, so the lobby sees the filtered you. Slide Soft glow in the dropdown for more or less.'
+          : '✨ Beauty filter on for your preview — this browser cannot bake it into the feed, so the lobby still sees the raw camera. Chrome on the bridge phone can.')
+        : 'Beauty filter off — the lobby sees the raw camera feed.';
+    }
+    log('Beauty filter ' + (remote.beautyOn ? 'on' : 'off') + ' (' + remote.beautyStrength + '%).');
+    updateRemoteUI();
+  }
   function startCamera(requestedFacing, statusNote){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       $('cameraStatus').textContent = 'This browser cannot open the camera here — try Chrome on the bridge phone.';
@@ -4276,6 +4496,7 @@
       // which is why Flip used to appear to do nothing. The short
       // pause lets the camera hardware finish releasing.
       if (remote.cameraStream){
+        stopBeautyPipeline();
         remote.cameraStream.getTracks().forEach(function(t){ t.stop(); });
         remote.cameraStream = null;
         $('cameraPreview').srcObject = null;
@@ -4316,18 +4537,22 @@
       // itself stays muted so the mic never feeds back through it.
       var micTrack = stream.getAudioTracks()[0];
       if (micTrack) micTrack.enabled = !remote.micMuted;
-      var preview = $('cameraPreview');
-      preview.srcObject = stream;
-      preview.classList.toggle('mirrored', actualFacing === 'user');
-      var playPromise = preview.play();
-      if (playPromise && playPromise.catch) playPromise.catch(function(){});
+      // Preview shows the filtered stream when the beauty filter is
+      // on (the raw camera otherwise) — either way it is the exact
+      // feed the lobby gets, mirrored for her eyes only.
+      applyBeautyToFeed();
       var micNote = !micTrack
         ? 'The microphone did not start, so this feed is video only — allow microphone access for this page, then turn the camera off and back on to add sound.'
         : (remote.micMuted
           ? 'Your mic is muted — tap Unmute mic when you want the lobby to hear you.'
           : 'Your mic is live — everyone in the lobby can hear you. Tap Mute mic any time.');
+      var beautyNote = remote.beautyOn
+        ? (remote.beautySupported
+          ? '✨ Beauty filter is on — soft-glow smoothing, baked into the feed the lobby sees. '
+          : '✨ Beauty filter is on for your preview only — this browser cannot bake it into the lobby feed. ')
+        : '';
       $('cameraStatus').textContent = (statusNote || '') + 'Camera live (' + cameraName(actualFacing) +
-        ', widest view) — only you see this preview until people join, then the whole lobby watches and hears this feed. ' + micNote;
+        ', widest view) — only you see this preview until people join, then the whole lobby watches and hears this feed. ' + beautyNote + micNote;
       log('Bridge camera on (' + actualFacing + (track && track.label ? ', ' + track.label : '') + ')' +
         (micTrack ? (remote.micMuted ? ', mic muted' : ', mic live') : ', no mic') + ' — lobby feed ready.');
       admittedEntries().forEach(function(entry){ startVideoCallToPeer(entry.conn.peer); });
@@ -4370,11 +4595,13 @@
       if (entry.mediaConn){ try { entry.mediaConn.close(); } catch (e) {} entry.mediaConn = null; }
     });
     if (remote.mediaConn){ try { remote.mediaConn.close(); } catch (e) {} remote.mediaConn = null; }
+    stopBeautyPipeline();
     if (remote.cameraStream){
       remote.cameraStream.getTracks().forEach(function(t){ t.stop(); });
       remote.cameraStream = null;
     }
     $('cameraPreview').srcObject = null;
+    $('cameraPreview').classList.remove('beauty-css');
     remote.videoLive = false;
     $('cameraStatus').textContent = 'Camera and mic are off. The lobby sees and hears nothing until you turn them on and people join with the codes.';
     updateRemoteUI();
@@ -4384,7 +4611,9 @@
     if (remote.role !== 'bridge' || !remote.peer || !entry || !remote.cameraStream) return;
     if (entry.mediaConn){ try { entry.mediaConn.close(); } catch (e) {} entry.mediaConn = null; }
     var call = null;
-    try { call = remote.peer.call(peerId, remote.cameraStream); } catch (e) { call = null; }
+    // The filtered stream when the beauty filter is on, raw otherwise.
+    var sendStream = currentSendStream();
+    try { call = remote.peer.call(peerId, sendStream); } catch (e) { call = null; }
     if (!call){
       log('Video call to ' + (entry.name || peerId) + ' failed to start.');
       return;
@@ -4501,6 +4730,14 @@
       : 'Mic live 🎙️ — everyone in the lobby can hear you.';
     log(remote.micMuted ? 'Bridge mic muted.' : 'Bridge mic unmuted.');
     updateRemoteUI();
+  });
+  $('beautyBtn').addEventListener('click', function(){ setBeauty(!remote.beautyOn); });
+  $('beautyOverlayBtn').addEventListener('click', function(){ setBeauty(!remote.beautyOn); });
+  $('beautyStrength').addEventListener('input', function(){
+    remote.beautyStrength = Math.max(0, Math.min(100, Number(this.value) || 0));
+    $('beautyStrengthValue').textContent = remote.beautyStrength + '%';
+    // The draw loop reads the strength every frame, so sliding it
+    // changes the live feed immediately — no re-ring, no blip.
   });
 
   // ---- Remote controls wiring ----
