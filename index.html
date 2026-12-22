@@ -533,9 +533,9 @@
      page taller. Local control keeps the plain page with the
      controller in the flow, but its menus overlay the same way.
      ================================================================ */
-  :root{--overlay:rgba(253,240,253,.88);--overlay-line:rgba(224,47,224,.65)}
+  :root{--overlay:rgba(253,240,253,.58);--overlay-line:rgba(224,47,224,.65)}
   @media (prefers-color-scheme: dark){
-    :root{--overlay:rgba(61,10,77,.88);--overlay-line:rgba(255,179,253,.6)}
+    :root{--overlay:rgba(61,10,77,.58);--overlay-line:rgba(255,179,253,.6)}
   }
   /* Wider page so the feed can run big on a PC; text panels and the
      local controller stay in a readable column. */
@@ -812,6 +812,183 @@
     body.stage-mode:not(.about-mode) .beauty-btn{top:auto;bottom:10px;left:calc(min(300px,42vw) + 20px)}
     body.stage-mode:not(.about-mode) .big-stop{min-height:60px;padding:12px}
   }
+
+  /* ================================================================
+     COMPACT LOBBY (phone-first fix): ONE slim top row — tabs left,
+     Lobby/Patterns/Watch/Log right — over a truly full-screen feed.
+     Controller is a small collapsible bottom sheet (side panel on
+     PC), chat a transparent window down the right, STOP a slim bar.
+     ================================================================ */
+  .pose-row{display:none!important}
+  .ctrl-toggle{appearance:none;border:1.5px solid var(--line);background:var(--surface3);color:var(--ink);
+    font-family:inherit;font-weight:900;font-size:12px;border-radius:999px;padding:5px 12px;cursor:pointer;
+    min-height:32px;display:block;margin:6px auto 0}
+  .controller.collapsed .readouts,.controller.collapsed .dial-wrap,
+  .controller.collapsed .hold-hint,.controller.collapsed .slider-row{display:none!important}
+  .controller.collapsed .stop-btn{margin-top:8px}
+  /* slim STOP everywhere */
+  .big-stop{width:min(520px,calc(100vw - 20px));min-height:48px;padding:10px 14px;
+    font-size:17px;border-radius:16px;bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.session-live{padding-bottom:64px}
+  body.chat-visible.session-live{padding-bottom:64px}
+
+  /* stage: single row */
+  body.stage-mode:not(.about-mode) .topbar{top:6px;left:8px;right:auto;gap:10px}
+  body.stage-mode:not(.about-mode) .topbar h1{font-size:24px}
+  body.stage-mode:not(.about-mode) .view-tabs{flex-wrap:nowrap;gap:5px}
+  body.stage-mode:not(.about-mode) .view-tab{min-height:36px;padding:6px 11px;font-size:13px}
+  body.stage-mode:not(.about-mode) .menu-bar{top:6px;left:auto;right:8px;display:flex;flex-wrap:nowrap;gap:5px}
+  body.stage-mode:not(.about-mode) .menu-bar details.card{flex:0 0 auto}
+  body.stage-mode:not(.about-mode) .menu-bar details.card>summary{font-size:14px;min-height:36px;padding:6px 11px;gap:5px}
+  body.stage-mode:not(.about-mode) .menu-bar details.card>summary::after{font-size:13px}
+  body.stage-mode:not(.about-mode) .lobby-summary-hint,
+  body.stage-mode:not(.about-mode) .panel-summary-hint{display:none}
+  body.stage-mode:not(.about-mode) .menu-bar .lobby-body,
+  body.stage-mode:not(.about-mode) .menu-bar .panel-body{left:auto;right:0;width:min(860px,calc(100vw - 16px));
+    max-height:calc(100dvh - 58px)}
+  body.stage-mode:not(.about-mode) .remote-status,
+  body.stage-mode:not(.about-mode) .session-bar{top:50px}
+  body.stage-mode:not(.about-mode) .burst-request-btn{top:92px}
+  body.stage-mode:not(.about-mode) .live-badge,
+  body.stage-mode:not(.about-mode) .mic-badge{top:50px;left:8px;font-size:11.5px;padding:5px 9px}
+  body.stage-mode:not(.about-mode) .controller{top:50px;left:8px;width:min(300px,calc(100vw - 16px));
+    max-height:calc(100dvh - 62px);padding:10px 12px}
+  body.session-live.stage-mode:not(.about-mode) .controller{max-height:calc(100dvh - 118px)}
+  body.stage-mode:not(.about-mode) .controller .dial,
+  body.lobby-live.stage-mode:not(.about-mode) .controller .dial{width:min(178px,52vw,26dvh)}
+  body.stage-mode:not(.about-mode) .controller .stop-btn{min-height:44px;padding:8px;font-size:19px}
+  body.stage-mode:not(.about-mode) .chat-panel{top:50px;right:8px;width:min(320px,34vw)}
+  body.session-live.stage-mode:not(.about-mode) .chat-panel{
+    bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  @media(max-width:1100px){body.stage-mode:not(.about-mode) .topbar h1{display:none}}
+
+  @media(max-width:760px){
+    /* local mode too: one compact row of menus, no 2x2 stack */
+    .topbar{flex-direction:row;justify-content:space-between;align-items:center}
+    .topbar h1{display:none}
+    .view-tabs{flex-wrap:nowrap;gap:5px}
+    .view-tab{min-height:36px;padding:6px 10px;font-size:12.5px}
+    .menu-bar{flex-wrap:nowrap;gap:5px;margin-top:8px}
+    .menu-bar details.card{flex:1 1 0;min-width:0}
+    .menu-bar details.card>summary{font-size:13px;min-height:38px;padding:7px 8px;justify-content:center;gap:4px}
+    .menu-bar details.card>summary::after{font-size:12px}
+    /* stage phone: tabs + menus share the single top row */
+    body.stage-mode:not(.about-mode) .topbar{top:6px;left:6px}
+    body.stage-mode:not(.about-mode) .view-tab{min-height:34px;padding:5px 8px;font-size:12px}
+    body.stage-mode:not(.about-mode) .menu-bar{top:6px;right:6px;gap:4px}
+    body.stage-mode:not(.about-mode) .menu-bar details.card{flex:0 0 auto}
+    body.stage-mode:not(.about-mode) .menu-bar details.card>summary{font-size:12px;min-height:34px;padding:5px 8px}
+    body.stage-mode:not(.about-mode) .menu-bar .lobby-body,
+    body.stage-mode:not(.about-mode) .menu-bar .panel-body{width:calc(100vw - 12px);max-height:calc(100dvh - 54px)}
+    body.stage-mode:not(.about-mode) .remote-status,
+    body.stage-mode:not(.about-mode) .session-bar{top:46px;left:6px;transform:none;
+      max-width:58vw;font-size:12px;padding:6px 9px;text-align:left}
+    body.stage-mode:not(.about-mode) .session-bar{justify-content:flex-start}
+    body.stage-mode:not(.about-mode) .live-badge,
+    body.stage-mode:not(.about-mode) .mic-badge{top:88px;left:6px}
+    body.stage-mode:not(.about-mode) .beauty-btn,
+    body.stage-mode:not(.about-mode) .sound-btn{left:6px;right:auto;bottom:auto;top:120px;
+      min-height:36px;padding:7px 11px;font-size:12.5px}
+    /* chat: transparent, right side, upper-middle — never full width */
+    body.stage-mode:not(.about-mode) .chat-panel{top:46px;right:6px;bottom:auto;
+      width:min(210px,52vw);max-height:34dvh}
+    body.session-live.stage-mode:not(.about-mode) .chat-panel{bottom:auto}
+    body.stage-mode:not(.about-mode) .chat-toggle{min-height:38px;padding:7px 10px;font-size:13.5px}
+    body.stage-mode:not(.about-mode) .chat-latest{display:none}
+    /* controller: small bottom sheet */
+    body.stage-mode:not(.about-mode) .controller{left:6px;right:6px;top:auto;width:auto;
+      bottom:calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      max-height:46dvh;padding:8px 10px;grid-template-columns:118px minmax(0,1fr);column-gap:10px}
+    body.session-live.stage-mode:not(.about-mode) .controller{
+      bottom:calc(62px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));max-height:46dvh}
+    body.stage-mode:not(.about-mode) .controller-top .power-btn{width:36px;height:36px}
+    body.stage-mode:not(.about-mode) #ctrl-title{font-size:16px}
+    body.stage-mode:not(.about-mode) #sessionTime{font-size:11px}
+    body.stage-mode:not(.about-mode) .ctrl-toggle{grid-column:1/-1;margin-top:4px}
+    body.stage-mode:not(.about-mode) .controller .dial,
+    body.lobby-live.stage-mode:not(.about-mode) .controller .dial{width:min(118px,32vw)}
+    body.stage-mode:not(.about-mode) .controller .dial-wrap{grid-row:3/7}
+    body.stage-mode:not(.about-mode) .controller .readouts{margin-top:4px}
+    body.stage-mode:not(.about-mode) .controller .readout b{font-size:16px}
+    body.stage-mode:not(.about-mode) .controller .slider-row{margin-top:6px;padding:6px 9px}
+    body.stage-mode:not(.about-mode) .controller .slider-head{font-size:13px}
+    body.stage-mode:not(.about-mode) .controller .slider-row input[type=range]{height:30px}
+    body.stage-mode:not(.about-mode) .controller .stop-btn{margin-top:6px;min-height:42px;font-size:17px}
+    body.stage-mode:not(.about-mode) .burst-request-btn{top:auto;left:6px;transform:none;
+      bottom:calc(270px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+      width:min(260px,66vw);font-size:14px;min-height:42px;padding:8px}
+    body.session-live.stage-mode:not(.about-mode) .burst-request-btn{
+      bottom:calc(326px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  }
+
+  /* controller docked stationary: far side on PC, bottom edge on phone */
+  body.stage-mode:not(.about-mode) .controller{left:0;border-radius:0 20px 20px 0;border-left:0}
+  @media(max-width:760px){
+    body.stage-mode:not(.about-mode) .controller{left:0;right:0;border-radius:20px 20px 0 0;
+      border-left:0;border-right:0;border-bottom:0;
+      bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+    body.session-live.stage-mode:not(.about-mode) .controller{
+      bottom:calc(56px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  }
+
+  /* transparent controller dock: video shows through, blur keeps text readable */
+  .controller{background:var(--overlay);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2)}
+  body.stage-mode:not(.about-mode) .controller{background:rgba(253,240,253,.52)}
+  @media (prefers-color-scheme: dark){body.stage-mode:not(.about-mode) .controller{background:rgba(61,10,77,.52)}}
+  /* phone, EVERY mode (incl. first load/local): one top row + bottom dock */
+  @media(max-width:760px){
+    body:not(.about-mode) .wrap{padding-top:52px;padding-bottom:300px}
+    body.stage-mode:not(.about-mode) .wrap{padding:0}
+    body:not(.about-mode) .topbar{position:fixed;top:6px;left:6px;right:auto;z-index:66;margin:0}
+    body:not(.about-mode) .menu-bar{position:fixed;top:6px;right:6px;left:auto;z-index:67;margin:0;width:auto}
+    body:not(.about-mode) .menu-bar details.card{flex:0 0 auto;background:rgba(46,8,56,.55);border-color:rgba(255,179,253,.6);color:#fff}
+    body:not(.about-mode) .menu-bar details.card>summary{font-size:12px;min-height:34px;padding:5px 8px}
+    body:not(.about-mode) .menu-bar .lobby-body,body:not(.about-mode) .menu-bar .panel-body{
+      left:auto;right:0;width:calc(100vw - 12px);max-height:calc(100dvh - 54px);color:var(--ink)}
+    body:not(.about-mode) .view-tab{background:rgba(46,8,56,.55);color:#fff;border-color:rgba(255,179,253,.6)}
+    body:not(.about-mode) .view-tab.active{background:linear-gradient(135deg,var(--accent2),var(--accent))}
+    body:not(.about-mode) .controller{position:fixed;left:0;right:0;top:auto;z-index:60;margin:0;width:auto;max-width:none;
+      bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      max-height:46dvh;overflow-y:auto;padding:8px 10px;display:grid;
+      grid-template-columns:118px minmax(0,1fr);column-gap:10px;align-items:start;
+      border-radius:20px 20px 0 0;border-left:0;border-right:0;border-bottom:0;
+      background:rgba(253,240,253,.52)}
+    body.session-live:not(.about-mode) .controller{bottom:calc(56px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    body:not(.about-mode) .controller-top{grid-column:1/-1}
+    body:not(.about-mode) .controller .power-btn{width:36px;height:36px}
+    body:not(.about-mode) #ctrl-title{font-size:16px}
+    body:not(.about-mode) .ctrl-toggle{grid-column:1/-1;margin-top:4px}
+    body:not(.about-mode) .controller .dial-wrap{grid-column:1;grid-row:3/7;padding:4px 0 0}
+    body:not(.about-mode) .controller .dial{width:min(118px,32vw)}
+    body:not(.about-mode) .controller .readouts{grid-column:2;margin:4px 0 0}
+    body:not(.about-mode) .controller .readout{flex:1 1 0;min-width:0;padding:5px 6px}
+    body:not(.about-mode) .controller .readout label{font-size:9px;white-space:nowrap}
+    body:not(.about-mode) .controller .readout b{font-size:16px}
+    body:not(.about-mode) .controller .hold-hint{display:none}
+    body:not(.about-mode) .controller .slider-row{grid-column:2;margin-top:6px;padding:6px 9px}
+    body:not(.about-mode) .controller .slider-row input[type=range]{height:30px}
+    body:not(.about-mode) .controller .ticks{display:none}
+    body:not(.about-mode) .controller .stop-btn{grid-column:2;margin-top:6px;min-height:42px;font-size:17px;padding:8px}
+    body:not(.about-mode) .controller.collapsed .stop-btn{grid-column:1/-1}
+  }
+  @media(max-width:760px) and (prefers-color-scheme:dark){
+    body:not(.about-mode) .controller{background:rgba(61,10,77,.52)}
+  }
+
+  @media(max-width:760px){
+    body:not(.about-mode) .view-tabs{gap:3px}
+    body:not(.about-mode) .view-tab{font-size:11px;padding:5px 7px;min-height:34px}
+    body:not(.about-mode) .menu-bar{gap:3px}
+    body:not(.about-mode) .menu-bar details.card>summary{font-size:11px;padding:5px 6px;gap:2px}
+    body:not(.about-mode) .menu-bar details.card>summary::after{font-size:10px}
+    body:not(.about-mode) .controller .readout label{font-size:8px;letter-spacing:0}
+    /* small dock dial: S+/S- clear of the heart play button */
+    body:not(.about-mode) .controller .d-top,body:not(.about-mode) .controller .d-bottom{
+      width:54px;height:34px;font-size:16px}
+    body:not(.about-mode) .controller .d-left,body:not(.about-mode) .controller .d-right{
+      width:36px;height:54px;font-size:14px}
+    body:not(.about-mode) .controller .play-btn{width:38%}
+  }
 </style>
 </head>
 <body>
@@ -847,8 +1024,8 @@
   <header class="topbar">
     <h1><span class="kiss"><svg class="" viewBox="0 0 64 44" width="44" aria-hidden="true"><defs><radialGradient id="lg22" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#ffb3fd"/><stop offset="48%" stop-color="#fe40f8"/><stop offset="100%" stop-color="#9d00a8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg22)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg22)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span> Skylar's <span class="room-word">Room</span> <span class="kiss"><svg class="" viewBox="0 0 64 44" width="44" aria-hidden="true"><defs><radialGradient id="lg23" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#d4a6ff"/><stop offset="48%" stop-color="#b56bff"/><stop offset="100%" stop-color="#7a1fa2"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg23)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg23)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span></h1>
     <nav class="view-tabs" role="tablist" aria-label="Room, or About and instructions">
-      <button class="view-tab active" id="roomTab" role="tab" aria-selected="true" aria-controls="roomView">Room ♡</button>
-      <button class="view-tab" id="aboutTab" role="tab" aria-selected="false" aria-controls="aboutView">About &amp; instructions</button>
+      <button class="view-tab active" id="roomTab" role="tab" aria-selected="true" aria-controls="roomView">Room</button>
+      <button class="view-tab" id="aboutTab" role="tab" aria-selected="false" aria-controls="aboutView">About</button>
     </nav>
   </header>
 
@@ -859,7 +1036,7 @@
        The lobby menu folds itself away once a session is live. -->
   <div class="menu-bar">
   <details class="card lobby-card" id="lobbyDetails">
-    <summary><span id="remote-title">Skylar's lobby ♡</span><span class="lobby-summary-hint">Codes &amp; setup</span></summary>
+    <summary><span id="remote-title">Lobby</span><span class="lobby-summary-hint">Codes &amp; setup</span></summary>
     <div class="lobby-body">
     <div class="role-row" role="group" aria-label="Choose how this phone is used">
       <button class="role-btn active" data-role="local">Just this phone</button>
@@ -918,7 +1095,7 @@
           <div class="code-label">Watch code — for every watcher</div>
           <div class="room-code" id="watchCode">—</div>
           <button class="btn btn-ghost" id="copyWatchCodeBtn">Copy watch code</button>
-          <p class="small" style="margin:10px 0 0">Watchers enter this with the page link. They see and hear you live and watch her move — no controls.</p>
+          <p class="small" style="margin:10px 0 0">Watchers enter this with the page link. They see and hear you live and watch her — no controls.</p>
         </div>
         <div class="code-box">
           <div class="code-label">Controller code — one person, once</div>
@@ -949,7 +1126,7 @@
         <button class="btn btn-primary" id="joinBtn">Enter Skylar's lobby <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg28" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#ffb3fd"/><stop offset="100%" stop-color="#fe40f8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg28)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg28)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
         <button class="btn btn-ghost" id="leaveBtn" hidden>Leave</button>
       </div>
-      <p class="small" style="margin:10px 0 0">Watchers see and hear Skylar live and watch her move, with no controls. The one controller also gets every control in the panel over the video, running her real machine — speed, patterns, position, all of it — up to the max speed and clock her bridge phone set. 100% needs her approval each time.</p>
+      <p class="small" style="margin:10px 0 0">Watchers see and hear Skylar live and watch her, with no controls. The one controller also gets every control in the panel over the video, running her real machine — speed and patterns, all of it — up to the max speed and clock her bridge phone set. 100% needs her approval each time.</p>
     </div>
       <div id="connectCard">
         <h3 class="connect-title">Her machine ♡</h3>
@@ -978,7 +1155,7 @@
 
   <!-- PATTERNS -->
   <details class="card panel-card" id="patternCard">
-    <summary><span id="pat-title">Patterns 1–20 ♡</span><span class="panel-summary-hint" id="patternSummary">Pattern 1</span></summary>
+    <summary><span id="pat-title">Patterns</span><span class="panel-summary-hint" id="patternSummary">Pattern 1</span></summary>
     <div class="panel-body">
     <div class="pattern-grid" id="patternGrid"></div>
     </div>
@@ -986,7 +1163,7 @@
 
   <!-- LIVE MOVEMENT ANIMATION -->
   <details class="card anim-card panel-card" id="animDetails">
-    <summary><span id="anim-title">Watch her move ♡</span></summary>
+    <summary><span id="anim-title">Watch</span></summary>
     <div class="panel-body">
     <div class="anim-stage" id="animStage">
       <svg viewBox="0 0 360 156" width="100%" role="img" aria-label="Live animation of the machine and Skylar" style="display:block">
@@ -1407,7 +1584,7 @@
 
   <!-- COMMAND LOG -->
   <details class="card panel-card log-card">
-      <summary><span>Command log ♡</span></summary>
+      <summary><span>Log</span></summary>
     <div class="panel-body">
       <div class="log" id="log" aria-live="polite" style="margin-top:10px"></div>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
@@ -1453,7 +1630,7 @@
         <video class="beauty-source" id="beautySource" autoplay muted playsinline aria-hidden="true" tabindex="-1"></video>
       </div>
 
-  <section class="card controller" aria-labelledby="ctrl-title">
+  <section class="card controller" id="controllerCard" aria-labelledby="ctrl-title">
     <div class="controller-top">
       <button class="power-btn" id="powerBtn" aria-label="Power on or off" aria-pressed="false">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
@@ -1465,16 +1642,11 @@
       <div style="width:56px;text-align:center;line-height:0" aria-hidden="true"><svg class="" viewBox="0 0 64 44" width="40" aria-hidden="true"><defs><radialGradient id="lg24" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#d4a6ff"/><stop offset="100%" stop-color="#b56bff"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></div>
     </div>
 
+    <button class="ctrl-toggle" id="ctrlToggle" aria-expanded="true" aria-controls="controllerCard">Hide controls ▾</button>
     <div class="readouts" aria-live="polite">
       <div class="readout"><label>Speed — S</label><b id="speedReadout">10</b></div>
       <div class="readout"><label>Pattern — M</label><b id="modeReadout">1</b></div>
       <div class="readout"><label>State</label><b id="stateReadout" style="font-size:20px;padding-top:6px;display:block">Ready</b></div>
-    </div>
-
-    <div class="pose-row" role="group" aria-label="Change her position">
-      <span class="pose-label">Position ♡</span>
-      <button class="pose-btn active" data-pose="0">Bent over</button>
-      <button class="pose-btn" data-pose="1">On her back</button>
     </div>
 
     <div class="dial-wrap">
@@ -1631,12 +1803,12 @@
     <section class="card about-card" aria-labelledby="about-title">
       <h2 id="about-title">Welcome to Skylar's Room!</h2>
     <p class="operator-copy">Where you get to fuck Skylar in real time and you're in control of how Skylar gets fucked! When you're ready, follow the instructions below and come claim Skylar. Fuck her until she can't think, can't hold back, and loses control completely — make her sissygasm.</p>
-    <p class="operator-copy" style="margin-top:10px">Connect to her machine, pick Bent over or On her back, and fuck her — she's locked, she's ready, and she wants it hard. S+ makes him go faster, S- slows him down, M+ / M- change how he pounds her. Watch her face and her little bubble — she'll tell you exactly how good you're fucking her.</p>
+    <p class="operator-copy" style="margin-top:10px">Connect to her machine and fuck her — she's locked, she's ready, and she wants it hard. S+ makes him go faster, S- slows him down, M+ / M- change how he pounds her. Watch her face and her little bubble — she'll tell you exactly how good you're fucking her.</p>
       <h3>What is this place? ♡</h3>
-      <p>Skylar's Room is a live lobby. Skylar's phone — the <strong>bridge</strong> — runs her machine over Bluetooth and sends her camera and mic out live. Everyone else joins from their own phone or computer with a code: <strong>watchers</strong> see and hear her and watch her move, and the one <strong>controller</strong> also gets the controls in the panel over the video, running her real machine in real time. The Room tab is a video lobby: the camera feed fills the screen and sizes itself to your phone or computer, the chat sits in a transparent window down the side, and the controls float over the video. Everything for setting up or joining lives in the <strong>Skylar's lobby</strong> menu at the top — like every menu here, it folds down in front of the video instead of pushing the page taller.</p>
+      <p>Skylar's Room is a live lobby. Skylar's phone — the <strong>bridge</strong> — runs her machine over Bluetooth and sends her camera and mic out live. Everyone else joins from their own phone or computer with a code: <strong>watchers</strong> see and hear her and the one <strong>controller</strong> also gets the controls in the panel over the video, running her real machine in real time. The Room tab is a video lobby: the camera feed fills the screen and sizes itself to your phone or computer, the chat sits in a transparent window down the side, and the controls float over the video. Everything for setting up or joining lives in the <strong>Lobby</strong> menu at the top — like every menu here, it folds down in front of the video instead of pushing the page taller.</p>
       <h3>Instructions — Skylar, on the bridge phone</h3>
       <ol class="about-steps">
-        <li>Open the <strong>Skylar's lobby</strong> dropdown and tap <strong>I'm the bridge</strong>. Keep this phone near her, awake, with this page open — it is the bridge for the whole session.</li>
+        <li>Open the <strong>Lobby</strong> dropdown and tap <strong>I'm the bridge</strong>. Keep this phone near her, awake, with this page open — it is the bridge for the whole session.</li>
         <li>Tap <strong>Connect Bluetooth</strong> in the dropdown to connect her machine. This needs Chrome on Android; the badge under the button says whether this browser can do it.</li>
         <li>Tap <strong>Turn camera + mic on</strong> and frame yourself — your preview fills the whole screen behind the chat and control panels, exactly as the lobby sees it. <strong>Flip to rear camera</strong> swaps between selfie and rear camera, and <strong>Mute mic</strong> cuts your sound any time. Nothing is recorded.</li>
         <li>The <strong>✨ Beauty filter</strong> is on by default: a gentle brightening with a soft pink glow, like your phone camera's — barely any smoothing, so the feed stays sharp. It is baked into the feed itself, so the lobby sees the filtered you, and your preview shows that same feed, mirrored for you. The <strong>Soft glow</strong> slider in the dropdown sets how strong it is, the <strong>✨ Beauty</strong> button on the preview (or in the dropdown) turns it fully on or off, and it keeps working when you flip cameras.</li>
@@ -1647,10 +1819,10 @@
       </ol>
       <h3>Instructions — guests, watchers and the controller</h3>
       <ol class="about-steps">
-        <li>Open the <strong>Skylar's lobby</strong> dropdown and tap <strong>I'm the guest</strong>.</li>
+        <li>Open the <strong>Lobby</strong> dropdown and tap <strong>I'm the guest</strong>.</li>
         <li>Enter the <strong>watch code</strong> Skylar sent you. Add the <strong>controller code</strong> too only if she gave you control — leave it blank to just watch. Your name is optional; it is the name Skylar sees in the lobby.</li>
         <li>Tap <strong>Enter Skylar's lobby</strong>. The menu folds away and her live camera fills your screen, sized to fit your phone or computer, with the chat down the side and — for the controller — the controls floating over the video. Tap <strong>Tap for sound</strong> on the camera to hear her.</li>
-        <li>Watchers see and hear her live and watch her move, with no controls. The controller gets every control in the panel over the video, up to the max speed and clock Skylar set.</li>
+        <li>Watchers see and hear her live and watch her, with no controls. The controller gets every control in the panel over the video, up to the max speed and clock Skylar set.</li>
         <li>To ask for more than the cap, the controller taps <strong>Ask for 100% — 20-second burst</strong>. It only happens if Skylar approves it on her phone, and only for 20 seconds.</li>
       </ol>
       <h3>The controls ♡</h3>
@@ -1659,9 +1831,9 @@
         <li><strong>Heart Play / Pause</strong> — starts and pauses her movement.</li>
         <li><strong>S+ / S−</strong> — speed up and down. Hold to keep climbing or dropping. The heart slider under the dial sets the speed directly.</li>
         <li><strong>M− / M+</strong> — previous and next pattern. The <strong>Patterns 1–20</strong> menu at the top jumps straight to any pattern.</li>
-        <li><strong>Position</strong> — Bent over or On her back. Watch her move in the <strong>Watch her move</strong> menu at the top; her face and speech bubble react to the speed.</li>
+        <li><strong>Watch</strong> — her face and speech bubble react to the speed in the <strong>Watch</strong> menu at the top.</li>
         <li><strong>STOP</strong> — stops her movement straight away. On the bridge phone the big STOP also ends the whole session.</li>
-        <li>The video fills the screen and fits itself to your phone or computer — nothing is cropped. The controller panel floats over it (down the side on a computer, along the bottom on a phone), and the <strong>Skylar's lobby</strong>, <strong>Patterns</strong> and <strong>Watch her move</strong> menus fold down in front of the video instead of making the page taller.</li>
+        <li>The video fills the screen and fits itself to your phone or computer — nothing is cropped. The controller panel floats over it (down the side on a computer, along the bottom on a phone), and the <strong>Lobby</strong>, <strong>Patterns</strong> and <strong>Watch</strong> menus fold down in front of the video instead of making the page taller.</li>
         <li><strong>Lobby chat</strong> — the transparent window down the side of the video, so messages are readable while she stays in view. Watchers and the controller can message Skylar, and she reads and replies from the same window without leaving the camera or controls. Tap its header to collapse it to a slim bar showing the latest message with an unread count, and tap again to reopen it. Everyone in the lobby sees the chat, joins and leaves are announced there, and late joiners get the recent messages.</li>
       </ul>
       <h3>Codes, connection and privacy</h3>
@@ -2479,16 +2651,12 @@
   // Each pose has a back layer (her body + left cheek, behind him) and a
   // front layer (her right cheek, over him), and on her back her head
   // drops down onto the pillow instead of floating at bent-over height.
-  var POSE_NAMES = ['Bent over','On her back'];
   function setPose(n){
-    state.pose = ((n % 2) + 2) % 2;
+    state.pose = 0; // position toggle removed; animation/speech stay on the one pose
     for (var i=0;i<2;i++){
       var g=$('pose'+i); if (g) g.style.display = (i===state.pose)?'':'none';
       var f=$('pose'+i+'Front'); if (f) f.style.display = (i===state.pose)?'':'none';
     }
-    document.querySelectorAll('.pose-btn[data-pose]').forEach(function(b){
-      b.classList.toggle('active', parseInt(b.dataset.pose,10)===state.pose);
-    });
     var head = $('animHead');
     if (head) head.setAttribute('transform', state.pose===1 ? 'translate(-2 13) rotate(8 341 57)' : '');
     // On her back his head is a touch slimmer, so with the drop in
@@ -2499,20 +2667,12 @@
     var rodHead = $('animRodHead');
     if (rodHead) rodHead.setAttribute('transform',
       state.pose===1 ? 'translate(0 72) scale(1 0.88) translate(0 -72)' : '');
-    log('Position changed: '+POSE_NAMES[state.pose]+' ♡');
     updateAnimCaption();
     // Her bubble swaps to the new position's lines right away, instead
     // of finishing out the old position's line until the next rotation.
     bubbleForceNext = true;
     updateAvatar();
   }
-  document.querySelectorAll('.pose-btn[data-pose]').forEach(function(b){
-    b.addEventListener('click', function(){
-      var n = parseInt(b.dataset.pose,10);
-      if (guestDispatch('pose', {pose:n})) return;
-      setPose(n);
-    });
-  });
   // No scroll handler here: the camera is what follows the scroll now
   // (see evaluateCameraPins), and her animation panel is a dropdown
   // under the controls.
@@ -2523,7 +2683,7 @@
     if (climaxActive() && state.playing){
       cap.textContent = 'He came!! It shot out of her mouth ♥';
     } else if (state.playing){
-      cap.textContent = 'Pattern '+state.mode+' · '+MODE_NAMES[state.mode - 1]+' · '+state.speed+'% · '+POSE_NAMES[state.pose]+' ♥';
+      cap.textContent = 'Pattern '+state.mode+' · '+MODE_NAMES[state.mode - 1]+' · '+state.speed+'% ♥';
     } else if (state.power){
       cap.textContent = 'Paused ♡ press Play to keep her going';
     } else {
@@ -3699,7 +3859,7 @@
     if (typeof msg.seconds === 'number') state.seconds = msg.seconds;
     sliderCommitted = state.speed;
     $('speedSlider').max = burstActive() ? 100 : remote.cap;
-    if (typeof msg.pose === 'number' && msg.pose !== state.pose) setPose(msg.pose);
+    
     if (state.playing && !state.timer) startTimer();
     if (!state.playing && state.timer) stopTimer();
     if (!remote.videoLive){
@@ -4076,9 +4236,6 @@
         if (n >= 1 && n <= 20) selectPattern(n);
         break;
       }
-      case 'pose':
-        if (data.pose === 0 || data.pose === 1) setPose(data.pose);
-        break;
       case 'play': togglePlay('controller'); break;
       case 'power':
         if (state.power) cancelBurst();
@@ -5179,6 +5336,15 @@
 
   render(); updateConnUI();
   log('Controller ready ♥ — tap Connect to begin.');
+
+  // Collapsible controller: hide the dials to give the video the screen;
+  // header + STOP stay reachable.
+  var ctrlToggle=$('ctrlToggle'), ctrlCard=$('controllerCard');
+  if(ctrlToggle&&ctrlCard){ctrlToggle.addEventListener('click',function(){
+    var collapsed=ctrlCard.classList.toggle('collapsed');
+    ctrlToggle.setAttribute('aria-expanded',String(!collapsed));
+    ctrlToggle.textContent=collapsed?'Show controls ▴':'Hide controls ▾';
+  });}
 })();
 </script>
 </body>
