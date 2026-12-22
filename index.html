@@ -350,7 +350,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
         <button class="btn btn-primary" id="cameraBtn">Turn camera + mic on 📷🎙️</button>
         <button class="btn btn-ghost" id="micBtn" hidden aria-pressed="false">🎙️ Mute mic</button>
-        <button class="btn btn-ghost" id="flipCameraBtn" hidden>Flip camera</button>
+        <button class="btn btn-ghost" id="flipCameraBtn" hidden>Flip to rear camera</button>
       </div>
       <div class="camera-preview" id="cameraPreviewBox" hidden>
         <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins; the preview itself stays muted so there is no feedback"></video>
@@ -2646,7 +2646,8 @@
     burstTimer:null, burstRequestTimer:null, sessionTimer:null, tickTimer:null,
     tickCount:0, ending:false, joining:false, joinTimer:null,
     lastBroadcastAt:0, broadcastTimer:null, cmdTimes:[], lastBurstRequestAt:0,
-    lastCapNoticeAt:0, wakeLock:null, cameraStream:null, cameraFacing:'user', micMuted:false, soundOn:true,
+    lastCapNoticeAt:0, wakeLock:null, cameraStream:null, cameraFacing:'user', cameraDeviceId:'',
+    cameraSwitching:false, cameraRequestSeq:0, micMuted:false, soundOn:true,
     videoLive:false, watcherCountRemote:0, controllerNameRemote:''
   };
 
@@ -2723,8 +2724,13 @@
     $('liveBadge').hidden = !remote.videoLive;
     $('videoWaiting').hidden = remote.videoLive;
     $('cameraBtn').textContent = remote.cameraStream ? 'Turn camera + mic off' : 'Turn camera + mic on 📷🎙️';
-    $('flipCameraBtn').hidden = !remote.cameraStream;
-    $('cameraPreviewBox').hidden = !remote.cameraStream;
+    $('cameraBtn').disabled = !!remote.cameraSwitching;
+    var flipBtn = $('flipCameraBtn');
+    flipBtn.hidden = !remote.cameraStream && !remote.cameraSwitching;
+    flipBtn.disabled = !!remote.cameraSwitching;
+    flipBtn.textContent = remote.cameraSwitching ? 'Flipping camera…'
+      : (remote.cameraFacing === 'environment' ? 'Flip to selfie camera' : 'Flip to rear camera');
+    $('cameraPreviewBox').hidden = !remote.cameraStream && !remote.cameraSwitching;
     var micTrack = remote.cameraStream ? remote.cameraStream.getAudioTracks()[0] : null;
     $('micBtn').hidden = !remote.cameraStream;
     $('micBtn').disabled = !micTrack;
@@ -3580,25 +3586,36 @@
       fitVideoFrame($('cameraPreview'), $('cameraPreviewBox'), '--preview-ar');
     });
   });
-  function startCamera(){
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-      $('cameraStatus').textContent = 'This browser cannot open the camera here — try Chrome on the bridge phone.';
-      remoteStatus('Camera not available in this browser — the lobby would have nothing to watch.');
-      return;
+  function cameraName(facing){
+    return facing === 'environment' ? 'rear camera (the one facing away from you)' : 'selfie camera';
+  }
+  // Which way a live track is actually pointing, from its settings or
+  // its label ("camera2 0, facing back" on Galaxies, "Front Camera" on
+  // iPhones). '' when the browser won't say.
+  function trackFacing(track){
+    if (!track) return '';
+    var settings = track.getSettings ? track.getSettings() : {};
+    if (settings && (settings.facingMode === 'user' || settings.facingMode === 'environment')){
+      return settings.facingMode;
     }
-    var facing = remote.cameraFacing;
-    // Widest image the camera can give: phone sensors are natively 4:3,
-    // so ask for that full frame (3:4 with the phone upright) instead of
-    // a tall 9:16 slice, which crops away both sides of what the camera
-    // actually sees. Match the phone's orientation instead of forcing
-    // landscape — asking an upright phone for a landscape frame makes it
-    // crop to a narrow slice too.
-    var portrait = window.innerHeight >= window.innerWidth;
-    // Modest size on purpose: the bridge phone sends a separate copy
-    // of this feed to every watcher, so smaller keeps the lobby smooth.
-    var videoConstraints = { facingMode:{ideal:facing},
-      width:{ideal:portrait ? 720 : 960}, height:{ideal:portrait ? 960 : 720},
-      aspectRatio:{ideal:portrait ? 0.75 : 1.3333} };
+    var label = String(track.label || '').toLowerCase();
+    if (/(facing front|front|selfie)/.test(label)) return 'user';
+    if (/(facing back|back|rear|environment)/.test(label)) return 'environment';
+    return '';
+  }
+  function deviceFacing(device){
+    var label = String((device && device.label) || '').toLowerCase();
+    if (/(facing front|front|selfie)/.test(label)) return 'user';
+    if (/(facing back|back|rear|environment)/.test(label)) return 'environment';
+    return '';
+  }
+  function listCameras(){
+    if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve([]);
+    return navigator.mediaDevices.enumerateDevices().then(function(devices){
+      return devices.filter(function(d){ return d.kind === 'videoinput'; });
+    }).catch(function(){ return []; });
+  }
+  function tryGetCamera(videoConstraints){
     // The mic rides in the same stream, so every lobby member hears her
     // too. Echo cancellation and noise suppression stay off: nobody
     // sends audio back (so there is no echo to cancel), and suppression
@@ -3606,18 +3623,133 @@
     // Auto gain stays on so she is audible from across the room. If the
     // mic is denied or missing, fall back to video-only rather than
     // losing the feed entirely.
-    navigator.mediaDevices.getUserMedia({
+    return navigator.mediaDevices.getUserMedia({
       video:videoConstraints,
       audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:true, channelCount:1 }
     }).catch(function(){
       return navigator.mediaDevices.getUserMedia({video:videoConstraints, audio:false});
+    });
+  }
+  // Open the camera facing `facing`, trying the surest way of asking
+  // first: the exact device whose label says it faces that way (the
+  // first rear lens listed is the main one), then facingMode exact,
+  // then — on a two-camera phone — the other device outright, then
+  // facingMode ideal. A stream that turns out to be the wrong camera,
+  // or the very device being flipped away from, is rejected and the
+  // next way of asking is tried, instead of quietly showing the selfie
+  // camera again and calling it a flip.
+  function acquireCamera(facing, cameras, previousDeviceId, isFlip){
+    // Widest image the camera can give: phone sensors are natively 4:3,
+    // so ask for that full frame (3:4 with the phone upright) instead of
+    // a tall 9:16 slice, which crops away both sides of what the camera
+    // actually sees. Match the phone's orientation instead of forcing
+    // landscape — asking an upright phone for a landscape frame makes it
+    // crop to a narrow slice too. Modest size on purpose: the bridge
+    // phone sends a separate copy of this feed to every watcher, so
+    // smaller keeps the lobby smooth.
+    var portrait = window.innerHeight >= window.innerWidth;
+    function constraintsFor(selector){
+      var c = { width:{ideal:portrait ? 720 : 960}, height:{ideal:portrait ? 960 : 720},
+        aspectRatio:{ideal:portrait ? 0.75 : 1.3333} };
+      if (selector.deviceId) c.deviceId = {exact:selector.deviceId};
+      else if (selector.exactFacing) c.facingMode = {exact:selector.exactFacing};
+      else if (selector.idealFacing) c.facingMode = {ideal:selector.idealFacing};
+      return c;
+    }
+    var selectors = [];
+    var seen = {};
+    function addSelector(selector, key){
+      if (!seen[key]){ seen[key] = true; selectors.push(selector); }
+    }
+    cameras.forEach(function(d){
+      if (d.deviceId && deviceFacing(d) === facing && (!isFlip || d.deviceId !== previousDeviceId)){
+        addSelector({deviceId:d.deviceId}, 'dev:' + d.deviceId);
+      }
+    });
+    addSelector({exactFacing:facing}, 'exact:' + facing);
+    if (isFlip && cameras.length === 2){
+      cameras.forEach(function(d){
+        if (d.deviceId && d.deviceId !== previousDeviceId){
+          addSelector({deviceId:d.deviceId}, 'dev:' + d.deviceId);
+        }
+      });
+    }
+    addSelector({idealFacing:facing}, 'ideal:' + facing);
+    if (!isFlip) addSelector({}, 'any');
+    var index = 0;
+    function attempt(){
+      if (index >= selectors.length){
+        return Promise.reject(new Error('no ' + cameraName(facing) + ' could be opened on this phone'));
+      }
+      var selector = selectors[index++];
+      return tryGetCamera(constraintsFor(selector)).then(function(stream){
+        var track = stream.getVideoTracks()[0];
+        var actual = trackFacing(track);
+        var settings = track && track.getSettings ? track.getSettings() : {};
+        var deviceId = (settings && settings.deviceId) || '';
+        var wrongFacing = !!actual && actual !== facing;
+        var sameDevice = isFlip && !!previousDeviceId && !!deviceId && deviceId === previousDeviceId;
+        if (wrongFacing || sameDevice){
+          stream.getTracks().forEach(function(t){ t.stop(); });
+          return attempt();
+        }
+        return stream;
+      }, function(){
+        return attempt();
+      });
+    }
+    return attempt();
+  }
+  function startCamera(requestedFacing, statusNote){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      $('cameraStatus').textContent = 'This browser cannot open the camera here — try Chrome on the bridge phone.';
+      remoteStatus('Camera not available in this browser — the lobby would have nothing to watch.');
+      return;
+    }
+    if (remote.cameraSwitching) return;
+    var facing = requestedFacing || remote.cameraFacing || 'user';
+    var previousStream = remote.cameraStream;
+    var previousTrack = previousStream ? previousStream.getVideoTracks()[0] : null;
+    var previousFacing = trackFacing(previousTrack) || remote.cameraFacing || 'user';
+    var previousSettings = previousTrack && previousTrack.getSettings ? previousTrack.getSettings() : {};
+    var previousDeviceId = (previousSettings && previousSettings.deviceId) || remote.cameraDeviceId || '';
+    var isFlip = !!previousStream && facing !== previousFacing;
+    var seq = ++remote.cameraRequestSeq;
+    remote.cameraSwitching = true;
+    if (isFlip) $('cameraStatus').textContent = 'Flipping to the ' + cameraName(facing) + '…';
+    updateRemoteUI();
+    listCameras().then(function(cameras){
+      if (seq !== remote.cameraRequestSeq) return null;
+      // The old camera must be fully stopped BEFORE the new one is
+      // asked for. While the selfie camera is still live, phones —
+      // Galaxies especially — will not open the rear camera alongside
+      // it; a facingMode request just hands the selfie camera back,
+      // which is why Flip used to appear to do nothing. The short
+      // pause lets the camera hardware finish releasing.
+      if (remote.cameraStream){
+        remote.cameraStream.getTracks().forEach(function(t){ t.stop(); });
+        remote.cameraStream = null;
+        $('cameraPreview').srcObject = null;
+      }
+      var wait = previousStream
+        ? new Promise(function(resolve){ setTimeout(resolve, 250); })
+        : Promise.resolve();
+      return wait.then(function(){
+        if (seq !== remote.cameraRequestSeq) return null;
+        return acquireCamera(facing, cameras, previousDeviceId, isFlip);
+      });
     }).then(function(stream){
+      if (!stream || seq !== remote.cameraRequestSeq){
+        if (stream) stream.getTracks().forEach(function(t){ t.stop(); });
+        return;
+      }
+      var track = stream.getVideoTracks()[0];
+      var actualFacing = trackFacing(track) || facing;
       // Zoom all the way out where the phone exposes zoom (on some
       // phones that reaches the ultra-wide lens), for the widest field
       // of view it can offer. Best-effort: plenty of browsers don't
       // expose zoom at all, and the 4:3 frame above still applies.
       try {
-        var track = stream.getVideoTracks()[0];
         var caps = track && track.getCapabilities ? track.getCapabilities() : null;
         if (track && caps && caps.zoom && typeof caps.zoom.min === 'number' && track.applyConstraints){
           var zoomed = track.applyConstraints({advanced:[{zoom:caps.zoom.min}]});
@@ -3628,13 +3760,16 @@
         remote.cameraStream.getTracks().forEach(function(t){ t.stop(); });
       }
       remote.cameraStream = stream;
+      remote.cameraFacing = actualFacing;
+      var settings = track && track.getSettings ? track.getSettings() : {};
+      remote.cameraDeviceId = (settings && settings.deviceId) || '';
       // Her mute choice survives a camera flip; the preview element
       // itself stays muted so the mic never feeds back through it.
       var micTrack = stream.getAudioTracks()[0];
       if (micTrack) micTrack.enabled = !remote.micMuted;
       var preview = $('cameraPreview');
       preview.srcObject = stream;
-      preview.classList.toggle('mirrored', facing === 'user');
+      preview.classList.toggle('mirrored', actualFacing === 'user');
       var playPromise = preview.play();
       if (playPromise && playPromise.catch) playPromise.catch(function(){});
       var micNote = !micTrack
@@ -3642,22 +3777,40 @@
         : (remote.micMuted
           ? 'Your mic is muted — tap Unmute mic when you want the lobby to hear you.'
           : 'Your mic is live — everyone in the lobby can hear you. Tap Mute mic any time.');
-      $('cameraStatus').textContent = 'Camera live (' + (facing === 'user' ? 'front' : 'back') +
+      $('cameraStatus').textContent = (statusNote || '') + 'Camera live (' + cameraName(actualFacing) +
         ', widest view) — only you see this preview until people join, then the whole lobby watches and hears this feed. ' + micNote;
-      log('Bridge camera on (' + facing + ')' +
+      log('Bridge camera on (' + actualFacing + (track && track.label ? ', ' + track.label : '') + ')' +
         (micTrack ? (remote.micMuted ? ', mic muted' : ', mic live') : ', no mic') + ' — lobby feed ready.');
       admittedEntries().forEach(function(entry){ startVideoCallToPeer(entry.conn.peer); });
       remoteBroadcastState(true);
-      updateRemoteUI();
     }).catch(function(e){
+      if (seq !== remote.cameraRequestSeq) return;
+      if (previousStream && isFlip){
+        // Never leave her with no feed because a flip failed: put the
+        // camera she had back on and say so.
+        log('Camera flip to ' + facing + ' failed: ' + (e && e.message ? e.message : e));
+        remote.cameraSwitching = false;
+        $('cameraStatus').textContent = 'Could not flip to the ' + cameraName(facing) +
+          ' — putting the ' + cameraName(previousFacing) + ' back on…';
+        startCamera(previousFacing,
+          'That flip did not work, so you are back on the ' + cameraName(previousFacing) + '. ');
+        return;
+      }
       $('cameraStatus').textContent = 'Camera did not start: ' + (e && e.message ? e.message : e) +
         ' — allow camera (and microphone) access for this page, then try again.';
       remoteStatus('Camera permission needed before the lobby can watch — allow it and tap Turn camera + mic on again.');
       log('Camera failed: ' + (e && e.message ? e.message : e));
-      updateRemoteUI();
+    }).then(function(){
+      if (seq === remote.cameraRequestSeq){
+        remote.cameraSwitching = false;
+        updateRemoteUI();
+      }
     });
   }
   function stopCamera(){
+    remote.cameraRequestSeq++;
+    remote.cameraSwitching = false;
+    remote.cameraDeviceId = '';
     lobbyEntries().forEach(function(entry){
       if (entry.mediaConn){ try { entry.mediaConn.close(); } catch (e) {} entry.mediaConn = null; }
     });
@@ -3859,8 +4012,13 @@
     }
   });
   $('flipCameraBtn').addEventListener('click', function(){
-    remote.cameraFacing = remote.cameraFacing === 'user' ? 'environment' : 'user';
-    startCamera();
+    if (remote.cameraSwitching || !remote.cameraStream) return;
+    // Flip away from the camera that is actually live, not from a
+    // remembered flag — the two used to drift apart when a flip
+    // silently handed the selfie camera back.
+    var track = remote.cameraStream.getVideoTracks()[0];
+    var current = trackFacing(track) || remote.cameraFacing || 'user';
+    startCamera(current === 'user' ? 'environment' : 'user');
   });
   renderRoster();
   updateRemoteUI();
