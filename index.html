@@ -23,6 +23,7 @@
     /* surfaces stay translucent so Skylar's framed wallpaper shows
        through the cards instead of hiding behind them */
     --surface:rgba(253,240,253,.52); --surface2:rgba(249,223,248,.55); --surface3:rgba(246,220,250,.46);
+    --sticky-surface:rgba(253,240,253,.96);
     --ink:#47104f; --muted:#6a1b7d; --line:#e02fe0;
     --accent:#c400c0; --accent2:#b56bff; --accent-dark:#9d00a8;
     --good:#9d00a8; --good-bg:rgba(249,223,248,.6);
@@ -34,6 +35,7 @@
     :root{
       --bg:#5a1470; --bg2:#2e0838;
       --surface:rgba(71,16,79,.62); --surface2:rgba(90,20,112,.55); --surface3:rgba(61,10,77,.48);
+      --sticky-surface:rgba(61,10,77,.96);
       --ink:#f9dff8; --muted:#e9ccff; --line:#ffb3fd;
       --accent:#fe40f8; --accent2:#b56bff; --accent-dark:#ffb3fd;
       --good:#ffb3fd; --good-bg:rgba(90,20,112,.6);
@@ -117,12 +119,10 @@
       linear-gradient(180deg,transparent 76%,rgba(181,107,255,.16) 82%,rgba(71,16,79,.28) 100%),
       linear-gradient(180deg,rgba(249,223,248,.5),rgba(212,166,255,.5))}
   .anim-caption{text-align:center;font-weight:900;font-size:14px;color:var(--accent-dark);margin-top:10px;min-height:22px}
-  /* Her stage sticks to the top so she stays in view while the dials are
-     used. The card is compact at ALL times and its height never changes
-     when it sticks: it used to shrink on sticking (title/caption hidden,
-     stage capped), and that sudden height loss made the browser yank the
-     scroll position back up to compensate — scrolling down fought back.
-     A constant height means sticky now just pins her, nothing jumps. */
+  /* Her stage lives in a dropdown under the controls now (the camera
+     is the thing that stays in view while the dials are used, pinning
+     itself to the top on scroll). The panel opens by itself only where
+     there is no camera to watch: local control, or a watcher. */
   .anim-card{position:sticky;top:6px;z-index:30;padding:12px 14px}
   .anim-card h2{font-size:22px;margin-bottom:4px}
   .anim-card .anim-stage{padding:10px 10px 6px}
@@ -231,16 +231,21 @@
   .big-stop:active{background:var(--stop-dark)}
   /* ---- live video: bridge camera to guest ---- */
   body.guest-mode .anim-card{position:static}
-  /* As wide as possible: the card breaks out of the 980px column and runs
-     edge to edge across the whole screen — no gutter, no side padding,
-     no side borders eating into the picture. The frame is sized from the
+  /* The card breaks out of the 980px column and runs edge to edge
+     across the whole screen — no gutter, no side padding, no side
+     borders eating into the picture. The frame is sized from the
      stream's real aspect ratio (--video-ar, set in JS from the video's
-     own dimensions) at full screen width, capped only by the full
-     viewport height so the whole picture still fits on screen at once
-     (on a phone that cap never bites: the feed is simply screen-wide).
-     object-fit:contain means nothing is ever cropped. Not sticky on
-     purpose: at this size a pinned video would cover the controls,
-     which sit below it. */
+     own dimensions), capped by viewport height (see the one-screen
+     Room rules at the end of this stylesheet) so the feed and the
+     controls beneath it share one screen. object-fit:contain means
+     nothing is ever cropped.
+     The camera also moves with the scroll: once the card has scrolled
+     off the top of the screen, JS pins it to the top as a capped-height
+     bar (see .camera-slot.is-pinned below) so the feed and whichever
+     controls are being used are always on the same screen. The slot
+     left behind keeps the card's exact height in the page, so pinning
+     never changes the document height and the scroll never fights back
+     the way a resizing sticky card did. */
   .video-card{position:static;width:100vw;margin-left:calc(50% - 50vw);padding:10px 0 12px;
     border-left:0;border-right:0;border-radius:0}
   .video-card h2{font-size:22px;margin-bottom:8px;padding:0 12px}
@@ -260,18 +265,48 @@
   .video-waiting{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;
     color:#f9dff8;font-family:"Baloo 2",cursive;font-size:clamp(18px,5vw,24px);font-weight:800;line-height:1.3}
   .video-card .small{padding:0 12px}
-  /* Her own preview gets the same as-wide-as-possible treatment: it breaks
-     out of the card's padding to the edges of the screen (6px gutter),
-     capped only by full viewport height, so what she frames herself in
-     is exactly what the lobby sees, at the same width. Centred with
-     left/transform rather than margins so it stays centred even when
-     the height cap makes it narrower than the screen on a wide display. */
+  /* Her own preview shares the camera spot under the lobby dropdown,
+     sized like the guest feed so what she frames herself in is exactly
+     what the lobby sees. Centred with left/transform rather than
+     margins so it stays centred even when the height cap makes it
+     narrower than the screen on a wide display. */
   .camera-preview{--preview-ar:1.3333;position:relative;left:50%;transform:translateX(-50%);
     margin-top:12px;border:2px solid var(--line);border-radius:16px;overflow:hidden;background:#2e0838;
     width:min(calc(100vw - 12px),calc(100vh * var(--preview-ar)));width:min(calc(100vw - 12px),calc(100dvh * var(--preview-ar)));
     aspect-ratio:4/3;max-height:100vh;max-height:100dvh}
   .camera-preview video{width:100%;height:100%;display:block;object-fit:contain}
   .camera-preview video.mirrored{transform:scaleX(-1)}
+  /* ---- camera follows the scroll ----
+     Each camera sits in a .camera-slot in the page flow. When the slot
+     has scrolled completely off the top, JS adds .is-pinned and fixes
+     the camera to the top of the screen at a capped height — big enough
+     to watch, short enough that the controls scrolling underneath stay
+     on the same screen. The slot keeps the camera's full in-flow height
+     (set inline by JS before pinning), so the page height never changes
+     and scrolling stays smooth. Scrolling back up to the slot unpins it
+     and the camera returns to its full-size place in the page. The
+     animation card gives up its own sticky spot while a camera is
+     pinned, so the two never stack up and squeeze the controls out. */
+  .camera-slot{display:flow-root}
+  body.camera-pinned .anim-card{position:static}
+  .camera-slot.is-pinned .video-card{position:fixed;top:0;left:0;right:0;width:100vw;margin:0;z-index:40;
+    padding:0;background:var(--sticky-surface);border-top:0;animation:cameraPinIn .22s ease-out}
+  .camera-slot.is-pinned .video-card::before{display:none}
+  .camera-slot.is-pinned .video-card h2,.camera-slot.is-pinned .video-card .small{display:none}
+  .camera-slot.is-pinned .video-frame{width:min(100%,calc(40vh * var(--video-ar)));width:min(100%,calc(40dvh * var(--video-ar)));
+    max-height:40vh;max-height:40dvh}
+  @media(min-width:760px){
+    .camera-slot.is-pinned .video-frame{width:min(100%,calc(46vh * var(--video-ar)));width:min(100%,calc(46dvh * var(--video-ar)));
+      max-height:46vh;max-height:46dvh}
+  }
+  .camera-slot.is-pinned .camera-preview{position:fixed;top:6px;left:50%;transform:translateX(-50%);margin:0;z-index:40;
+    width:min(calc(100vw - 12px),calc(36vh * var(--preview-ar)));width:min(calc(100vw - 12px),calc(36dvh * var(--preview-ar)));
+    max-height:36vh;max-height:36dvh;box-shadow:var(--shadow);animation:cameraPreviewPinIn .22s ease-out}
+  @keyframes cameraPinIn{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+  @keyframes cameraPreviewPinIn{from{transform:translate(-50%,-110%)}to{transform:translate(-50%,0)}}
+  @media (prefers-reduced-motion: reduce){
+    .camera-slot.is-pinned .video-card,.camera-slot.is-pinned .camera-preview{animation:none}
+  }
   /* ---- lobby: many watchers, one controller ---- */
   body.watcher-mode .controller,body.watcher-mode #patternCard,body.watcher-mode .pose-row{display:none}
   .code-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:16px}
@@ -295,6 +330,174 @@
   .foot-heart{width:15px;height:auto;vertical-align:-2px;filter:drop-shadow(0 1px 2px rgba(71,16,79,.6))}
   footer{margin-top:22px;text-align:center;color:#fff;font-family:"Baloo 2",cursive;font-size:17px;font-weight:800;padding:0 10px;
     text-shadow:0 2px 0 rgba(71,16,79,.8),0 6px 16px rgba(71,16,79,.6)}
+  /* ---- one-screen Room + About page ----
+     The Room is now just a screen for the camera and the controller:
+     lobby codes and every activation control (role, camera/mic, cap,
+     timer, open lobby, Bluetooth) fold away in the lobby dropdown at
+     the top, the camera sits directly beneath it, and the machine
+     controls sit directly beneath the camera, sized from the viewport
+     height so the whole stack fits one phone screen with little or no
+     scrolling. Patterns and the movement animation are dropdowns too.
+     About & instructions is its own tab/page so none of that copy
+     clutters the Room. Once a session is live the title and status
+     strip step aside and the lobby dropdown folds itself away (JS),
+     leaving tabs, camera and controls. */
+  .wrap{padding:12px 12px 30px}
+  .topbar{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .topbar h1{font-size:clamp(30px,8vw,48px);margin:0}
+  body.lobby-live .topbar h1{display:none}
+  .view-tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .view-tab{appearance:none;border:1.5px solid var(--line);background:var(--surface3);color:var(--ink);
+    font-family:inherit;font-weight:900;font-size:14px;border-radius:999px;padding:9px 15px;cursor:pointer;min-height:42px}
+  .view-tab.active{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border-color:var(--accent)}
+  body.about-mode .topbar{position:sticky;top:8px;z-index:50;background:var(--sticky-surface);
+    border:3px solid var(--line);border-radius:26px;padding:10px;box-shadow:var(--shadow)}
+  details.card{padding:0;border-top:3px solid var(--line);margin-top:12px}
+  .lobby-card::before,.panel-card::before{display:none}
+  details.card>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;
+    padding:12px 16px;min-height:52px;font-family:"Baloo 2",cursive;font-size:22px;font-weight:800;line-height:1.1}
+  details.card>summary::-webkit-details-marker{display:none}
+  details.card>summary::after{content:"▾";font-size:20px;color:var(--accent-dark);transition:transform .18s ease}
+  details.card[open]>summary::after{transform:rotate(180deg)}
+  .lobby-summary-hint,.panel-summary-hint{margin-left:auto;font-family:"Nunito",sans-serif;font-size:13px;
+    font-weight:900;color:var(--muted);white-space:nowrap}
+  .lobby-body{padding:0 16px 16px}
+  .panel-body{padding:0 14px 14px}
+  .lobby-body .role-row{margin:2px 0 4px}
+  .connect-title{font-family:"Baloo 2",cursive;font-size:20px;margin:18px 0 0}
+  .remote-status{margin-top:10px;padding:9px 12px;font-size:14px}
+  body.lobby-live .remote-status{display:none}
+  .session-bar{margin-top:8px}
+  .session-bar .badge{font-size:13px;padding:6px 10px}
+  .burst-request-btn{margin-top:10px;padding:12px;font-size:18px;min-height:52px}
+  /* Camera sized to share the screen with the controls beneath it */
+  .video-card{padding:0;margin-top:12px}
+  .video-card h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .video-frame{width:min(100%,calc(34vh * var(--video-ar)));width:min(100%,calc(34dvh * var(--video-ar)));
+    max-height:34vh;max-height:34dvh}
+  .video-card .small{position:absolute;left:10px;bottom:10px;z-index:2;max-width:calc(100% - 150px);
+    margin:0;padding:6px 10px;border-radius:999px;background:rgba(46,8,56,.85);color:#f9dff8;
+    font-size:12.5px;text-align:left}
+  .camera-preview{width:min(calc(100vw - 12px),calc(34vh * var(--preview-ar)));
+    width:min(calc(100vw - 12px),calc(34dvh * var(--preview-ar)));max-height:34vh;max-height:34dvh}
+  .camera-slot.is-pinned .video-frame{width:min(100%,calc(34vh * var(--video-ar)));
+    width:min(100%,calc(34dvh * var(--video-ar)));max-height:34vh;max-height:34dvh}
+  .camera-slot.is-pinned .camera-preview{width:min(calc(100vw - 12px),calc(34vh * var(--preview-ar)));
+    width:min(calc(100vw - 12px),calc(34dvh * var(--preview-ar)));max-height:34vh;max-height:34dvh}
+  .camera-slot{scroll-margin-top:8px}
+  /* Compact controller: dial scales with viewport height */
+  .controller{padding:12px 14px 14px;margin-top:12px}
+  .power-btn{width:48px;height:48px}
+  .controller-top>div:last-child{width:48px!important}
+  #ctrl-title{font-size:22px}
+  #sessionTime{font-size:12.5px}
+  .readouts{margin:8px 0 2px;gap:8px}
+  .readout{flex:1 1 84px;max-width:132px;min-width:84px;padding:6px 10px;border-radius:13px}
+  .readout label{font-size:10px}
+  .readout b{font-size:22px}
+  #stateReadout{font-size:17px!important;padding-top:2px!important}
+  .pose-row{margin-top:6px}
+  .pose-btn{min-height:36px;padding:6px 11px;font-size:12.5px}
+  .dial-wrap{padding:6px 0 2px}
+  .dial{width:min(248px,72vw);width:min(248px,72vw,31dvh)}
+  .hold-hint{text-align:center;margin:2px 0 0;font-size:12.5px}
+  .slider-row{margin-top:8px;padding:10px 12px}
+  .slider-row input[type=range]{height:40px}
+  .ticks{font-size:11px}
+  .stop-btn{margin-top:10px;padding:12px;font-size:21px;min-height:52px}
+  .pattern-grid{gap:8px;margin-top:2px}
+  .pat{min-height:52px;font-size:21px}
+  .anim-card{position:static}
+  .anim-card .panel-body{padding:0 12px 12px}
+  .anim-card .anim-stage{margin-top:0;padding:10px 10px 6px}
+  /* About & instructions page */
+  .about-card{margin-top:12px}
+  .about-card h3{font-family:"Baloo 2",cursive;font-size:21px;margin:20px 0 6px}
+  .about-card p,.about-card li{font-size:15.5px;font-weight:600;line-height:1.55}
+  .about-card p{margin:0 0 10px}
+  .about-steps,.about-controls{margin:0;padding-left:22px}
+  .about-steps li,.about-controls li{margin:6px 0}
+  .about-card .btn{margin-top:14px}
+  footer{margin-top:16px;font-size:15px}
+  /* Lobby chat bar: pinned above the bottom of the screen (and above
+     the bridge big STOP while a session is live) so Skylar can read
+     and reply without scrolling away from the camera or controls.
+     Page bottom padding grows while it is visible so nothing at the
+     end of the page hides underneath it. */
+  body.chat-visible{padding-bottom:78px}
+  body.chat-visible.session-live{padding-bottom:196px}
+  .chat-panel{position:fixed;left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 20px));z-index:70;
+    bottom:calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background:var(--sticky-surface);border:3px solid var(--line);border-radius:22px;overflow:hidden;
+    box-shadow:var(--shadow)}
+  body.session-live .chat-panel{
+    bottom:calc(98px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)))}
+  .chat-toggle{appearance:none;border:0;background:transparent;color:var(--ink);width:100%;
+    display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:52px;cursor:pointer;
+    font-family:"Baloo 2",cursive;font-size:18px;font-weight:800;text-align:left}
+  .chat-title{white-space:nowrap}
+  .chat-latest{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-family:"Nunito",sans-serif;font-size:13px;font-weight:800;color:var(--muted)}
+  .chat-unread{flex:none;background:var(--stop);color:#fff;font-family:"Nunito",sans-serif;
+    font-size:12px;font-weight:900;border-radius:999px;padding:2px 8px}
+  .chat-chevron{flex:none;color:var(--accent-dark);transition:transform .18s ease}
+  .chat-panel.expanded .chat-chevron{transform:rotate(180deg)}
+  .chat-messages{display:flex;flex-direction:column;gap:6px;max-height:min(240px,34dvh);overflow-y:auto;
+    padding:10px 12px;background:var(--surface3);border-top:1.5px solid var(--line)}
+  .chat-empty{margin:4px 0;text-align:center;font-size:13.5px;font-weight:800;color:var(--muted)}
+  .chat-msg{align-self:flex-start;max-width:88%;background:var(--surface);border:1.5px solid var(--line);
+    border-radius:16px;padding:7px 11px;font-size:14.5px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+  .chat-msg.mine{align-self:flex-end;background:linear-gradient(135deg,var(--accent2),var(--accent));
+    border-color:var(--accent);color:#fff}
+  .chat-msg.system{align-self:center;background:transparent;border:0;color:var(--muted);
+    font-size:12.5px;font-weight:900;text-align:center;padding:2px 6px}
+  .chat-name{display:block;font-size:11px;font-weight:900;letter-spacing:.04em;color:var(--accent-dark)}
+  .chat-msg.mine .chat-name{color:var(--pink1)}
+  .chat-form{display:flex;gap:8px;padding:10px;border-top:1.5px solid var(--line)}
+  .chat-form input{flex:1;min-width:0;padding:11px 14px;border:1.5px solid var(--line);border-radius:999px;
+    background:var(--surface3);color:var(--ink);font-family:inherit;font-weight:700;font-size:16px;min-height:46px}
+  .chat-form input:disabled{opacity:.55}
+  .chat-send{padding:10px 18px;min-height:46px}
+  /* While a session is live everything tightens a notch further —
+     smaller tabs and dropdown bar, camera and dial scaled down, hint
+     lines dropped — so camera, controls and the chat bar share one
+     phone screen with at most a tiny scroll, and the pinned camera
+     covers even that. */
+  body.lobby-live .view-tab{min-height:38px;padding:7px 13px}
+  body.lobby-live details.card>summary{min-height:46px;padding:9px 16px;font-size:20px}
+  body.lobby-live .video-frame,body.lobby-live .camera-slot.is-pinned .video-frame{
+    width:min(100%,calc(30vh * var(--video-ar)));width:min(100%,calc(30dvh * var(--video-ar)));
+    max-height:30vh;max-height:30dvh}
+  body.lobby-live .camera-preview,body.lobby-live .camera-slot.is-pinned .camera-preview{
+    width:min(calc(100vw - 12px),calc(30vh * var(--preview-ar)));
+    width:min(calc(100vw - 12px),calc(30dvh * var(--preview-ar)));max-height:30vh;max-height:30dvh}
+  body.lobby-live .dial{width:min(228px,68vw);width:min(228px,68vw,27dvh)}
+  body.lobby-live .hold-hint,body.lobby-live .ticks{display:none}
+  body.lobby-live .slider-row{padding:8px 12px}
+  body.lobby-live .slider-row input[type=range]{height:36px}
+  body.lobby-live .stop-btn{min-height:48px;padding:10px}
+  @media(min-width:760px){
+    .video-frame,.camera-slot.is-pinned .video-frame{width:min(100%,calc(44vh * var(--video-ar)));
+      width:min(100%,calc(44dvh * var(--video-ar)));max-height:44vh;max-height:44dvh}
+    .camera-preview,.camera-slot.is-pinned .camera-preview{width:min(calc(100vw - 12px),calc(44vh * var(--preview-ar)));
+      width:min(calc(100vw - 12px),calc(44dvh * var(--preview-ar)));max-height:44vh;max-height:44dvh}
+    .dial{width:min(290px,72vw);width:min(290px,72vw,36dvh)}
+    body.lobby-live .video-frame,body.lobby-live .camera-slot.is-pinned .video-frame{
+      width:min(100%,calc(38vh * var(--video-ar)));width:min(100%,calc(38dvh * var(--video-ar)));
+      max-height:38vh;max-height:38dvh}
+    body.lobby-live .camera-preview,body.lobby-live .camera-slot.is-pinned .camera-preview{
+      width:min(calc(100vw - 12px),calc(38vh * var(--preview-ar)));
+      width:min(calc(100vw - 12px),calc(38dvh * var(--preview-ar)));max-height:38vh;max-height:38dvh}
+    body.lobby-live .dial{width:min(290px,72vw);width:min(290px,72vw,34dvh)}
+  }
+  @media(max-height:700px){
+    .hold-hint{display:none}
+    .dial{width:min(232px,72vw);width:min(232px,72vw,28dvh)}
+    .video-frame,.camera-slot.is-pinned .video-frame{width:min(100%,calc(32vh * var(--video-ar)));
+      width:min(100%,calc(32dvh * var(--video-ar)));max-height:32vh;max-height:32dvh}
+    .camera-preview,.camera-slot.is-pinned .camera-preview{width:min(calc(100vw - 12px),calc(32vh * var(--preview-ar)));
+      width:min(calc(100vw - 12px),calc(32dvh * var(--preview-ar)));max-height:32vh;max-height:32dvh}
+  }
 </style>
 </head>
 <body>
@@ -327,13 +530,21 @@
 </div>
 
 <main class="wrap">
-  <header>
+  <header class="topbar">
     <h1><span class="kiss"><svg class="" viewBox="0 0 64 44" width="44" aria-hidden="true"><defs><radialGradient id="lg22" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#ffb3fd"/><stop offset="48%" stop-color="#fe40f8"/><stop offset="100%" stop-color="#9d00a8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg22)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg22)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span> Skylar's <span class="room-word">Room</span> <span class="kiss"><svg class="" viewBox="0 0 64 44" width="44" aria-hidden="true"><defs><radialGradient id="lg23" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#d4a6ff"/><stop offset="48%" stop-color="#b56bff"/><stop offset="100%" stop-color="#7a1fa2"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg23)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg23)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span></h1>
+    <nav class="view-tabs" role="tablist" aria-label="Room, or About and instructions">
+      <button class="view-tab active" id="roomTab" role="tab" aria-selected="true" aria-controls="roomView">Room ♡</button>
+      <button class="view-tab" id="aboutTab" role="tab" aria-selected="false" aria-controls="aboutView">About &amp; instructions</button>
+    </nav>
   </header>
 
-  <!-- REMOTE GUEST CONTROL -->
-  <section class="card remote-card" aria-labelledby="remote-title">
-    <h2 id="remote-title">Skylar's lobby ♡</h2>
+  <div id="roomView" role="tabpanel" aria-labelledby="roomTab">
+  <!-- LOBBY SETUP: codes and activation controls fold away in this
+       dropdown so the camera and the machine controls beneath it get
+       the whole screen. It folds itself away once a session is live. -->
+  <details class="card lobby-card" id="lobbyDetails" open>
+    <summary><span id="remote-title">Skylar's lobby ♡</span><span class="lobby-summary-hint">Codes &amp; setup</span></summary>
+    <div class="lobby-body">
     <div class="role-row" role="group" aria-label="Choose how this phone is used">
       <button class="role-btn active" data-role="local">Just this phone</button>
       <button class="role-btn" data-role="bridge">I'm the bridge <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg26" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#ffb3fd"/><stop offset="48%" stop-color="#fe40f8"/><stop offset="100%" stop-color="#9d00a8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg26)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg26)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
@@ -351,10 +562,6 @@
         <button class="btn btn-primary" id="cameraBtn">Turn camera + mic on 📷🎙️</button>
         <button class="btn btn-ghost" id="micBtn" hidden aria-pressed="false">🎙️ Mute mic</button>
         <button class="btn btn-ghost" id="flipCameraBtn" hidden>Flip to rear camera</button>
-      </div>
-      <div class="camera-preview" id="cameraPreviewBox" hidden>
-        <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins; the preview itself stays muted so there is no feedback"></video>
-        <span class="mic-badge" id="micBadge" hidden>🎙️ Mic live — lobby can hear you</span>
       </div>
       <p class="small" id="cameraStatus" style="margin:8px 0 0">Camera and mic are off. The lobby sees and hears nothing until you turn them on and people join with the codes.</p>
       <div class="remote-fields">
@@ -421,44 +628,8 @@
       </div>
       <p class="small" style="margin:10px 0 0">Watchers see and hear Skylar live and watch her move, with no controls. The one controller also gets every control below running her real machine — speed, patterns, position, all of it — up to the max speed and clock her bridge phone set. 100% needs her approval each time.</p>
     </div>
-
-    <div class="remote-status" id="remoteStatus" aria-live="polite">Local control — this phone runs her directly. ♡</div>
-    <div class="session-bar" id="sessionBar" hidden>
-      <span class="badge" id="sessionInfo">Session</span>
-      <span class="badge" id="lobbyInfo">Lobby</span>
-      <span class="badge" id="capInfo">Cap</span>
-      <span class="badge" id="burstInfo" hidden>Burst</span>
-    </div>
-    <button class="burst-request-btn" id="burstRequestBtn" hidden>Ask for 100% — 20-second burst <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg29" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#d4a6ff"/><stop offset="100%" stop-color="#b56bff"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg29)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg29)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
-    <p class="small" style="margin:12px 0 0">The PeerJS public service introduces the browsers to each other; commands and the live camera feed then travel over the WebRTC connection between them. The bridge phone enforces the cap, the clock, and the STOP, so a guest can never outrun them — and the feed is cut the moment the session ends.</p>
-  </section>
-
-  <!-- LIVE VIDEO (guest) -->
-  <section class="card video-card" id="videoCard" hidden aria-labelledby="video-title">
-    <h2 id="video-title">Watch Skylar live <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg30" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#fff5fe"/><stop offset="48%" stop-color="#f9dff8"/><stop offset="100%" stop-color="#ffb3fd"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></h2>
-    <div class="video-frame" id="videoFrame">
-      <video id="guestVideo" autoplay muted playsinline aria-label="Live video and sound of Skylar from her bridge phone"></video>
-      <span class="live-badge" id="liveBadge" hidden>● LIVE</span>
-      <button class="sound-btn" id="soundBtn" hidden aria-pressed="false">🔇 Tap for sound</button>
-      <div class="video-waiting" id="videoWaiting">Skylar's camera appears here<br>once you're connected ♡</div>
-    </div>
-    <p class="small" id="videoStatus" style="margin:10px 0 0;text-align:center">Waiting to connect…</p>
-  </section>
-
-  <div class="burst-box" id="burstBox" hidden role="alertdialog" aria-labelledby="burstText">
-    <p id="burstText">Your controller is asking for 100% for 20 seconds. Approve?</p>
-    <div class="burst-actions">
-      <button class="btn btn-primary" id="burstApproveBtn">Approve 20s at 100% <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg31" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#ffb3fd"/><stop offset="48%" stop-color="#fe40f8"/><stop offset="100%" stop-color="#9d00a8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg31)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg31)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
-      <button class="btn btn-ghost" id="burstDenyBtn">Not now</button>
-    </div>
-  </div>
-  <button class="big-stop" id="bigStopBtn" hidden>■ STOP — END SESSION NOW</button>
-
-  <!-- QUICK START -->
-  <section class="card" id="connectCard" aria-labelledby="how-title">
-    <h2 id="how-title">Welcome to Skylar's Room!</h2>
-    <p class="operator-copy">Where you get to fuck Skylar in real time and you're in control of how Skylar gets fucked! When you're ready, follow the instructions below and come claim Skylar. Fuck her until she can't think, can't hold back, and loses control completely — make her sissygasm.</p>
-    <p class="operator-copy" style="margin-top:10px">Connect to her machine, pick Bent over or On her back, and fuck her — she's locked, she's ready, and she wants it hard. S+ makes him go faster, S- slows him down, M+ / M- change how he pounds her. Watch her face and her little bubble — she'll tell you exactly how good you're fucking her.</p>
+      <div id="connectCard">
+        <h3 class="connect-title">Her machine ♡</h3>
     <div class="conn-head" style="margin-top:14px">
       <div>
         <div class="status" style="margin-top:0">
@@ -477,11 +648,225 @@
       </div>
     </div>
     <p class="small" style="margin:10px 0 0"><span id="bleSupportBadge" class="badge good">Checking Bluetooth support…</span></p>
+    </div>
+    <p class="small" style="margin:12px 0 0">The PeerJS public service introduces the browsers to each other; commands, chat messages and the live camera feed then travel over the WebRTC connection between them. The bridge phone enforces the cap, the clock, and the STOP, so a guest can never outrun them — and the feed is cut the moment the session ends.</p>
+    </div>
+  </details>
+
+    <div class="remote-status" id="remoteStatus" aria-live="polite">Local control — this phone runs her directly. ♡</div>
+    <div class="session-bar" id="sessionBar" hidden>
+      <span class="badge" id="sessionInfo">Session</span>
+      <span class="badge" id="lobbyInfo">Lobby</span>
+      <span class="badge" id="capInfo">Cap</span>
+      <span class="badge" id="burstInfo" hidden>Burst</span>
+    </div>
+    <button class="burst-request-btn" id="burstRequestBtn" hidden>Ask for 100% — 20-second burst <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg29" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#d4a6ff"/><stop offset="100%" stop-color="#b56bff"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg29)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg29)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
+
+  <!-- CAMERA: guest feed and bridge preview share this spot, directly
+       under the lobby dropdown and above the controls. -->
+  <div class="camera-slot" id="videoSlot">
+  <section class="card video-card" id="videoCard" hidden aria-labelledby="video-title">
+    <h2 id="video-title">Watch Skylar live <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg30" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#fff5fe"/><stop offset="48%" stop-color="#f9dff8"/><stop offset="100%" stop-color="#ffb3fd"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg30)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></h2>
+    <div class="video-frame" id="videoFrame">
+      <video id="guestVideo" autoplay muted playsinline aria-label="Live video and sound of Skylar from her bridge phone"></video>
+      <span class="live-badge" id="liveBadge" hidden>● LIVE</span>
+      <button class="sound-btn" id="soundBtn" hidden aria-pressed="false">🔇 Tap for sound</button>
+      <div class="video-waiting" id="videoWaiting">Skylar's camera appears here<br>once you're connected ♡</div>
+    </div>
+    <p class="small" id="videoStatus" style="margin:10px 0 0;text-align:center">Waiting to connect…</p>
+  </section>
+  </div>
+      <div class="camera-slot" id="cameraPreviewSlot">
+        <div class="camera-preview" id="cameraPreviewBox" hidden>
+          <video id="cameraPreview" autoplay muted playsinline aria-label="Your camera preview — only you see this until the lobby joins; the preview itself stays muted so there is no feedback"></video>
+          <span class="mic-badge" id="micBadge" hidden>🎙️ Mic live — lobby can hear you</span>
+        </div>
+      </div>
+
+  <section class="card controller" aria-labelledby="ctrl-title">
+    <div class="controller-top">
+      <button class="power-btn" id="powerBtn" aria-label="Power on or off" aria-pressed="false">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+      </button>
+      <div style="text-align:center">
+        <h2 id="ctrl-title" style="margin:0">Controls ♡</h2>
+        <div class="small" id="sessionTime">Session 00:00 • Power off</div>
+      </div>
+      <div style="width:56px;text-align:center;line-height:0" aria-hidden="true"><svg class="" viewBox="0 0 64 44" width="40" aria-hidden="true"><defs><radialGradient id="lg24" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#d4a6ff"/><stop offset="100%" stop-color="#b56bff"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></div>
+    </div>
+
+    <div class="readouts" aria-live="polite">
+      <div class="readout"><label>Speed — S</label><b id="speedReadout">10</b></div>
+      <div class="readout"><label>Pattern — M</label><b id="modeReadout">1</b></div>
+      <div class="readout"><label>State</label><b id="stateReadout" style="font-size:20px;padding-top:6px;display:block">Ready</b></div>
+    </div>
+
+    <div class="pose-row" role="group" aria-label="Change her position">
+      <span class="pose-label">Position ♡</span>
+      <button class="pose-btn active" data-pose="0">Bent over</button>
+      <button class="pose-btn" data-pose="1">On her back</button>
+    </div>
+
+    <div class="dial-wrap">
+      <div class="dial" role="group" aria-label="Speed and pattern dial">
+        <svg class="dial-lips" viewBox="0 0 360 356" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="lipGrad" cx="50%" cy="30%" r="82%">
+              <stop offset="0%" stop-color="#ffb3fd"/>
+              <stop offset="42%" stop-color="#fe40f8"/>
+              <stop offset="78%" stop-color="#b56bff"/>
+              <stop offset="100%" stop-color="#7a1fa2"/>
+            </radialGradient>
+            <linearGradient id="upperLipGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f9dff8"/>
+              <stop offset="52%" stop-color="#ffb3fd"/>
+              <stop offset="100%" stop-color="#d4a6ff"/>
+            </linearGradient>
+            <radialGradient id="mouthGrad" cx="50%" cy="40%" r="68%">
+              <stop offset="0%" stop-color="#5a1470"/>
+              <stop offset="55%" stop-color="#47104f"/>
+              <stop offset="100%" stop-color="#2e0838"/>
+            </radialGradient>
+            <linearGradient id="dripGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="55%" stop-color="#fff6fa"/>
+              <stop offset="100%" stop-color="#ffe0ec"/>
+            </linearGradient>
+            <filter id="lipSoft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="6"/>
+            </filter>
+            <filter id="lipSoftSm" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="2.6"/>
+            </filter>
+            <clipPath id="lipClip">
+              <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C328 240 268 307 180 313C92 307 32 240 14 168Z"/>
+            </clipPath>
+            <clipPath id="mouthClip">
+              <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"/>
+            </clipPath>
+          </defs>
+          <!-- Her mouth, drawn fuller and wetter: a defined cupid's bow,
+               a thinner shaded upper lip, a plump lower lip with soft
+               volume shading and fine lip texture, and a dark mouth
+               interior behind the heart. No trails run down from the
+               corners any more — instead a glossy puddle pools inside
+               her mouth, on her tongue, and spills over her lower lip. -->
+          <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C328 240 268 307 180 313C92 307 32 240 14 168Z"
+                fill="url(#lipGrad)" stroke="#7a1fa2" stroke-width="4.5" stroke-linejoin="round"/>
+          <g clip-path="url(#lipClip)">
+            <!-- upper lip: deeper rose, shaded down toward the mouth -->
+            <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C286 116 238 94 180 94C122 94 74 116 14 168Z"
+                  fill="url(#upperLipGrad)" opacity=".6"/>
+            <!-- lower lip volume: shadow at the base, light on the swell -->
+            <ellipse cx="180" cy="306" rx="132" ry="34" fill="#7a1fa2" opacity=".32" filter="url(#lipSoft)"/>
+            <ellipse cx="180" cy="280" rx="118" ry="40" fill="#ffb3fd" opacity=".42" filter="url(#lipSoft)"/>
+            <ellipse cx="180" cy="270" rx="74" ry="17" fill="#f9dff8" opacity=".5" filter="url(#lipSoft)"/>
+            <!-- corner shading so the mouth turns in at the edges -->
+            <ellipse cx="26" cy="168" rx="26" ry="56" fill="#7a1fa2" opacity=".38" filter="url(#lipSoft)"/>
+            <ellipse cx="334" cy="168" rx="26" ry="56" fill="#7a1fa2" opacity=".38" filter="url(#lipSoft)"/>
+            <!-- cupid's bow shadow in the dip -->
+            <path d="M150 43C164 49 173 58 180 68C187 58 196 49 210 43" fill="none" stroke="#7a1fa2" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#lipSoftSm)"/>
+            <!-- wet gloss sitting on the lip surface -->
+            <ellipse cx="104" cy="66" rx="36" ry="10" transform="rotate(-24 104 66)" fill="#fff" opacity=".48" filter="url(#lipSoftSm)"/>
+            <ellipse cx="254" cy="58" rx="24" ry="8" transform="rotate(18 254 58)" fill="#fff" opacity=".4" filter="url(#lipSoftSm)"/>
+            <path d="M116 280C150 293 210 293 244 278" fill="none" stroke="#f9dff8" stroke-width="10" stroke-linecap="round" opacity=".42" filter="url(#lipSoftSm)"/>
+            <!-- fine lip texture: short soft creases, fuller on the lower lip -->
+            <g fill="none" stroke="#7a1fa2" stroke-width="2" stroke-linecap="round" opacity=".17">
+              <path d="M96 262C94 272 94 282 97 291"/>
+              <path d="M216 260C218 270 218 280 215 289"/>
+              <path d="M246 252C249 262 250 272 248 281"/>
+              <path d="M272 238C276 247 278 256 277 265"/>
+              <path d="M84 240C81 249 80 258 82 267"/>
+              <path d="M118 58C114 68 112 78 113 88"/>
+              <path d="M242 58C246 68 248 78 247 88"/>
+            </g>
+            <g fill="none" stroke="#f9dff8" stroke-width="1.8" stroke-linecap="round" opacity=".3">
+              <path d="M106 264C104 274 104 283 107 292"/>
+              <path d="M228 258C230 268 230 278 227 287"/>
+              <path d="M258 248C261 258 262 267 260 276"/>
+            </g>
+          </g>
+          <!-- dark mouth interior the heart sits in, tongue along the bottom -->
+          <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"
+                fill="url(#mouthGrad)" stroke="#47104f" stroke-width="3"/>
+          <g clip-path="url(#mouthClip)">
+            <ellipse cx="180" cy="246" rx="88" ry="30" fill="#b56bff" opacity=".85"/>
+            <ellipse cx="180" cy="234" rx="58" ry="14" fill="#ffb3fd" opacity=".5" filter="url(#lipSoft)"/>
+            <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"
+                  fill="none" stroke="#1f0312" stroke-width="20" opacity=".42" filter="url(#lipSoft)"/>
+          </g>
+          <path d="M84 150C88 108 128 86 180 86C232 86 272 108 276 150" fill="none" stroke="#ffb3fd" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+          <!-- the puddle pooled inside her mouth, glossy and bubbling,
+               spilling over her lower lip and dripping off it -->
+          <path d="M102 226C118 214 140 220 156 214C172 208 190 216 206 212C226 207 246 214 256 226C262 240 248 250 226 252C196 255 150 255 126 250C106 246 94 238 102 226Z"
+                fill="url(#dripGrad)" stroke="#f0b9cf" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M116 226C140 218 170 220 196 216C218 213 238 218 248 226" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".92"/>
+          <circle cx="128" cy="237" r="4" fill="#fff" opacity=".88" stroke="#f3c3d6" stroke-width=".8"/>
+          <circle cx="222" cy="235" r="3.4" fill="#fff" opacity=".88" stroke="#f3c3d6" stroke-width=".8"/>
+          <circle cx="196" cy="243" r="2.6" fill="#fff" opacity=".85" stroke="#f3c3d6" stroke-width=".8"/>
+          <ellipse cx="150" cy="240" rx="14" ry="4" transform="rotate(-8 150 240)" fill="#fff" opacity=".9"/>
+          <path d="M122 232C128 252 126 270 120 286C114 302 118 314 130 318C128 330 132 342 142 342C152 342 154 330 150 318C160 312 160 298 152 286C146 270 146 250 150 234C140 228 130 228 122 232Z"
+                fill="url(#dripGrad)" stroke="#f0b9cf" stroke-width="1.5" stroke-linejoin="round"/>
+          <path d="M132 244C134 268 130 292 134 314" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".92"/>
+          <ellipse cx="141" cy="330" rx="5" ry="8" fill="#fff"/>
+          <!-- a couple of wet beads left on her lower lip -->
+          <circle cx="240" cy="283" r="4.2" fill="#fff" opacity=".82"/>
+          <circle cx="238.6" cy="281.6" r="1.5" fill="#fff"/>
+          <circle cx="266" cy="246" r="3.4" fill="#fff" opacity=".75"/>
+          <!-- droplets forever falling off the spill -->
+          <path class="dial-drip-fall" d="M142 346c3.2 4.4 5 7.4 5 10a5 5 0 1 1-10 0c0-2.6 1.8-5.6 5-10z" fill="url(#dripGrad)" stroke="#f3c3d6" stroke-width="1.2"/>
+          <!-- sparkles twinkling on the wet gloss -->
+          <g fill="#fff">
+            <g transform="translate(72 56)"><path class="dial-sparkle" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
+            <g transform="translate(294 70) scale(.85)"><path class="dial-sparkle" style="animation-delay:-.7s" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
+            <g transform="translate(318 216) scale(.7)"><path class="dial-sparkle" style="animation-delay:-1.3s" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
+          </g>
+        </svg>
+        <button class="dial-btn d-top" id="sPlus" aria-label="Speed up — hold to repeat">S+</button>
+        <button class="dial-btn d-bottom" id="sMinus" aria-label="Speed down — hold to repeat">S−</button>
+        <button class="dial-btn d-left" id="mMinus" aria-label="Previous pattern">M−</button>
+        <button class="dial-btn d-right" id="mPlus" aria-label="Next pattern">M+</button>
+        <button class="play-btn" id="playBtn" aria-label="Play or pause">
+          <svg class="heart-bg" viewBox="0 0 100 92" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="heartGrad" cx="50%" cy="34%" r="80%">
+                <stop offset="0%" stop-color="#ffb3fd"/>
+                <stop offset="55%" stop-color="#fe40f8"/>
+                <stop offset="100%" stop-color="#b56bff"/>
+              </radialGradient>
+            </defs>
+            <path d="M50 87C21 63 6 45 6 27.5C6 12.5 17.5 4 29.5 4C39.5 4 47 10 50 18.5C53 10 60.5 4 70.5 4C82.5 4 94 12.5 94 27.5C94 45 79 63 50 87Z"
+                  fill="url(#heartGrad)" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+            <ellipse cx="31" cy="20" rx="11" ry="6" transform="rotate(-24 31 20)" fill="#fff" opacity=".55"/>
+          </svg>
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
+          <span class="play-kiss" aria-hidden="true"><svg class="" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg25" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#fff5fe"/><stop offset="48%" stop-color="#f9dff8"/><stop offset="100%" stop-color="#ffb3fd"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg25)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg25)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span>
+        </button>
+      </div>
+    </div>
+    <p class="small hold-hint">Hold <strong>S+</strong> / <strong>S−</strong> to keep climbing ♡</p>
+
+    <div class="slider-row">
+      <div class="slider-head"><span>Speed <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg33" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#ffb3fd"/><stop offset="100%" stop-color="#fe40f8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg33)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg33)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span><span><span id="speedPct">10</span>%</span></div>
+      <input type="range" id="speedSlider" min="5.2" max="100" value="10" step="2.4" aria-label="Speed percent">
+      <div class="ticks"><span>Lowest</span><span>Medium</span><span>Fast</span><span>Max</span></div>
+    </div>
+
+    <button class="stop-btn" id="stopBtn">■ &nbsp;STOP</button>
   </section>
 
+  <!-- PATTERNS -->
+  <details class="card panel-card" id="patternCard">
+    <summary><span id="pat-title">Patterns 1–20 ♡</span><span class="panel-summary-hint" id="patternSummary">Pattern 1</span></summary>
+    <div class="panel-body">
+    <div class="pattern-grid" id="patternGrid"></div>
+    </div>
+  </details>
+
   <!-- LIVE MOVEMENT ANIMATION -->
-  <section class="card anim-card" id="animCard" aria-labelledby="anim-title">
-    <h2 id="anim-title">Watch her move ♡</h2>
+  <details class="card anim-card panel-card" id="animDetails" open>
+    <summary><span id="anim-title">Watch her move ♡</span></summary>
+    <div class="panel-body">
     <div class="anim-stage" id="animStage">
       <svg viewBox="0 0 360 156" width="100%" role="img" aria-label="Live animation of the machine and Skylar" style="display:block">
         <defs>
@@ -896,185 +1281,8 @@
       <div class="anim-hearts" id="animHearts"></div>
       <div class="anim-caption" id="animCaption">Skylar's waiting… connect, then tap Power <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg32" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#d4a6ff"/><stop offset="48%" stop-color="#b56bff"/><stop offset="100%" stop-color="#7a1fa2"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg32)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg32)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></div>
     </div>
-    <div class="pose-row" role="group" aria-label="Change her position">
-      <span class="pose-label">Position ♡</span>
-      <button class="pose-btn active" data-pose="0">Bent over</button>
-      <button class="pose-btn" data-pose="1">On her back</button>
     </div>
-  </section>
-
-  <!-- CONTROLLER -->
-  <section class="card controller" aria-labelledby="ctrl-title">
-    <div class="controller-top">
-      <button class="power-btn" id="powerBtn" aria-label="Power on or off" aria-pressed="false">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
-      </button>
-      <div style="text-align:center">
-        <h2 id="ctrl-title" style="margin:0">Controls ♡</h2>
-        <div class="small" id="sessionTime">Session 00:00 • Power off</div>
-      </div>
-      <div style="width:56px;text-align:center;line-height:0" aria-hidden="true"><svg class="" viewBox="0 0 64 44" width="40" aria-hidden="true"><defs><radialGradient id="lg24" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#d4a6ff"/><stop offset="100%" stop-color="#b56bff"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg24)" stroke="#7a1fa2" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></div>
-    </div>
-
-    <div class="readouts" aria-live="polite">
-      <div class="readout"><label>Speed — S</label><b id="speedReadout">10</b></div>
-      <div class="readout"><label>Pattern — M</label><b id="modeReadout">1</b></div>
-      <div class="readout"><label>State</label><b id="stateReadout" style="font-size:20px;padding-top:6px;display:block">Ready</b></div>
-    </div>
-
-    <div class="dial-wrap">
-      <div class="dial" role="group" aria-label="Speed and pattern dial">
-        <svg class="dial-lips" viewBox="0 0 360 356" aria-hidden="true" focusable="false">
-          <defs>
-            <radialGradient id="lipGrad" cx="50%" cy="30%" r="82%">
-              <stop offset="0%" stop-color="#ffb3fd"/>
-              <stop offset="42%" stop-color="#fe40f8"/>
-              <stop offset="78%" stop-color="#b56bff"/>
-              <stop offset="100%" stop-color="#7a1fa2"/>
-            </radialGradient>
-            <linearGradient id="upperLipGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#f9dff8"/>
-              <stop offset="52%" stop-color="#ffb3fd"/>
-              <stop offset="100%" stop-color="#d4a6ff"/>
-            </linearGradient>
-            <radialGradient id="mouthGrad" cx="50%" cy="40%" r="68%">
-              <stop offset="0%" stop-color="#5a1470"/>
-              <stop offset="55%" stop-color="#47104f"/>
-              <stop offset="100%" stop-color="#2e0838"/>
-            </radialGradient>
-            <linearGradient id="dripGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="55%" stop-color="#fff6fa"/>
-              <stop offset="100%" stop-color="#ffe0ec"/>
-            </linearGradient>
-            <filter id="lipSoft" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="6"/>
-            </filter>
-            <filter id="lipSoftSm" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="2.6"/>
-            </filter>
-            <clipPath id="lipClip">
-              <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C328 240 268 307 180 313C92 307 32 240 14 168Z"/>
-            </clipPath>
-            <clipPath id="mouthClip">
-              <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"/>
-            </clipPath>
-          </defs>
-          <!-- Her mouth, drawn fuller and wetter: a defined cupid's bow,
-               a thinner shaded upper lip, a plump lower lip with soft
-               volume shading and fine lip texture, and a dark mouth
-               interior behind the heart. No trails run down from the
-               corners any more — instead a glossy puddle pools inside
-               her mouth, on her tongue, and spills over her lower lip. -->
-          <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C328 240 268 307 180 313C92 307 32 240 14 168Z"
-                fill="url(#lipGrad)" stroke="#7a1fa2" stroke-width="4.5" stroke-linejoin="round"/>
-          <g clip-path="url(#lipClip)">
-            <!-- upper lip: deeper rose, shaded down toward the mouth -->
-            <path d="M14 168C32 110 76 56 122 38C144 29 165 38 180 57C195 38 216 29 238 38C284 56 328 110 346 168C286 116 238 94 180 94C122 94 74 116 14 168Z"
-                  fill="url(#upperLipGrad)" opacity=".6"/>
-            <!-- lower lip volume: shadow at the base, light on the swell -->
-            <ellipse cx="180" cy="306" rx="132" ry="34" fill="#7a1fa2" opacity=".32" filter="url(#lipSoft)"/>
-            <ellipse cx="180" cy="280" rx="118" ry="40" fill="#ffb3fd" opacity=".42" filter="url(#lipSoft)"/>
-            <ellipse cx="180" cy="270" rx="74" ry="17" fill="#f9dff8" opacity=".5" filter="url(#lipSoft)"/>
-            <!-- corner shading so the mouth turns in at the edges -->
-            <ellipse cx="26" cy="168" rx="26" ry="56" fill="#7a1fa2" opacity=".38" filter="url(#lipSoft)"/>
-            <ellipse cx="334" cy="168" rx="26" ry="56" fill="#7a1fa2" opacity=".38" filter="url(#lipSoft)"/>
-            <!-- cupid's bow shadow in the dip -->
-            <path d="M150 43C164 49 173 58 180 68C187 58 196 49 210 43" fill="none" stroke="#7a1fa2" stroke-width="5" stroke-linecap="round" opacity=".35" filter="url(#lipSoftSm)"/>
-            <!-- wet gloss sitting on the lip surface -->
-            <ellipse cx="104" cy="66" rx="36" ry="10" transform="rotate(-24 104 66)" fill="#fff" opacity=".48" filter="url(#lipSoftSm)"/>
-            <ellipse cx="254" cy="58" rx="24" ry="8" transform="rotate(18 254 58)" fill="#fff" opacity=".4" filter="url(#lipSoftSm)"/>
-            <path d="M116 280C150 293 210 293 244 278" fill="none" stroke="#f9dff8" stroke-width="10" stroke-linecap="round" opacity=".42" filter="url(#lipSoftSm)"/>
-            <!-- fine lip texture: short soft creases, fuller on the lower lip -->
-            <g fill="none" stroke="#7a1fa2" stroke-width="2" stroke-linecap="round" opacity=".17">
-              <path d="M96 262C94 272 94 282 97 291"/>
-              <path d="M216 260C218 270 218 280 215 289"/>
-              <path d="M246 252C249 262 250 272 248 281"/>
-              <path d="M272 238C276 247 278 256 277 265"/>
-              <path d="M84 240C81 249 80 258 82 267"/>
-              <path d="M118 58C114 68 112 78 113 88"/>
-              <path d="M242 58C246 68 248 78 247 88"/>
-            </g>
-            <g fill="none" stroke="#f9dff8" stroke-width="1.8" stroke-linecap="round" opacity=".3">
-              <path d="M106 264C104 274 104 283 107 292"/>
-              <path d="M228 258C230 268 230 278 227 287"/>
-              <path d="M258 248C261 258 262 267 260 276"/>
-            </g>
-          </g>
-          <!-- dark mouth interior the heart sits in, tongue along the bottom -->
-          <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"
-                fill="url(#mouthGrad)" stroke="#47104f" stroke-width="3"/>
-          <g clip-path="url(#mouthClip)">
-            <ellipse cx="180" cy="246" rx="88" ry="30" fill="#b56bff" opacity=".85"/>
-            <ellipse cx="180" cy="234" rx="58" ry="14" fill="#ffb3fd" opacity=".5" filter="url(#lipSoft)"/>
-            <path d="M76 166C76 112 122 80 180 80C238 80 284 112 284 166C284 220 238 252 180 252C122 252 76 220 76 166Z"
-                  fill="none" stroke="#1f0312" stroke-width="20" opacity=".42" filter="url(#lipSoft)"/>
-          </g>
-          <path d="M84 150C88 108 128 86 180 86C232 86 272 108 276 150" fill="none" stroke="#ffb3fd" stroke-width="3" stroke-linecap="round" opacity=".5"/>
-          <!-- the puddle pooled inside her mouth, glossy and bubbling,
-               spilling over her lower lip and dripping off it -->
-          <path d="M102 226C118 214 140 220 156 214C172 208 190 216 206 212C226 207 246 214 256 226C262 240 248 250 226 252C196 255 150 255 126 250C106 246 94 238 102 226Z"
-                fill="url(#dripGrad)" stroke="#f0b9cf" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M116 226C140 218 170 220 196 216C218 213 238 218 248 226" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".92"/>
-          <circle cx="128" cy="237" r="4" fill="#fff" opacity=".88" stroke="#f3c3d6" stroke-width=".8"/>
-          <circle cx="222" cy="235" r="3.4" fill="#fff" opacity=".88" stroke="#f3c3d6" stroke-width=".8"/>
-          <circle cx="196" cy="243" r="2.6" fill="#fff" opacity=".85" stroke="#f3c3d6" stroke-width=".8"/>
-          <ellipse cx="150" cy="240" rx="14" ry="4" transform="rotate(-8 150 240)" fill="#fff" opacity=".9"/>
-          <path d="M122 232C128 252 126 270 120 286C114 302 118 314 130 318C128 330 132 342 142 342C152 342 154 330 150 318C160 312 160 298 152 286C146 270 146 250 150 234C140 228 130 228 122 232Z"
-                fill="url(#dripGrad)" stroke="#f0b9cf" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M132 244C134 268 130 292 134 314" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".92"/>
-          <ellipse cx="141" cy="330" rx="5" ry="8" fill="#fff"/>
-          <!-- a couple of wet beads left on her lower lip -->
-          <circle cx="240" cy="283" r="4.2" fill="#fff" opacity=".82"/>
-          <circle cx="238.6" cy="281.6" r="1.5" fill="#fff"/>
-          <circle cx="266" cy="246" r="3.4" fill="#fff" opacity=".75"/>
-          <!-- droplets forever falling off the spill -->
-          <path class="dial-drip-fall" d="M142 346c3.2 4.4 5 7.4 5 10a5 5 0 1 1-10 0c0-2.6 1.8-5.6 5-10z" fill="url(#dripGrad)" stroke="#f3c3d6" stroke-width="1.2"/>
-          <!-- sparkles twinkling on the wet gloss -->
-          <g fill="#fff">
-            <g transform="translate(72 56)"><path class="dial-sparkle" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
-            <g transform="translate(294 70) scale(.85)"><path class="dial-sparkle" style="animation-delay:-.7s" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
-            <g transform="translate(318 216) scale(.7)"><path class="dial-sparkle" style="animation-delay:-1.3s" d="M0-13C1.6-4.4 4.4-1.6 13 0C4.4 1.6 1.6 4.4 0 13C-1.6 4.4-4.4 1.6-13 0C-4.4-1.6-1.6-4.4 0-13Z"/></g>
-          </g>
-        </svg>
-        <button class="dial-btn d-top" id="sPlus" aria-label="Speed up — hold to repeat">S+</button>
-        <button class="dial-btn d-bottom" id="sMinus" aria-label="Speed down — hold to repeat">S−</button>
-        <button class="dial-btn d-left" id="mMinus" aria-label="Previous pattern">M−</button>
-        <button class="dial-btn d-right" id="mPlus" aria-label="Next pattern">M+</button>
-        <button class="play-btn" id="playBtn" aria-label="Play or pause">
-          <svg class="heart-bg" viewBox="0 0 100 92" aria-hidden="true" focusable="false">
-            <defs>
-              <radialGradient id="heartGrad" cx="50%" cy="34%" r="80%">
-                <stop offset="0%" stop-color="#ffb3fd"/>
-                <stop offset="55%" stop-color="#fe40f8"/>
-                <stop offset="100%" stop-color="#b56bff"/>
-              </radialGradient>
-            </defs>
-            <path d="M50 87C21 63 6 45 6 27.5C6 12.5 17.5 4 29.5 4C39.5 4 47 10 50 18.5C53 10 60.5 4 70.5 4C82.5 4 94 12.5 94 27.5C94 45 79 63 50 87Z"
-                  fill="url(#heartGrad)" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
-            <ellipse cx="31" cy="20" rx="11" ry="6" transform="rotate(-24 31 20)" fill="#fff" opacity=".55"/>
-          </svg>
-          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>
-          <span class="play-kiss" aria-hidden="true"><svg class="" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg25" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#fff5fe"/><stop offset="48%" stop-color="#f9dff8"/><stop offset="100%" stop-color="#ffb3fd"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg25)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg25)" stroke="#e02fe0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span>
-        </button>
-      </div>
-    </div>
-    <p class="small" style="text-align:center;margin:2px 0 0">Hold <strong>S+</strong> / <strong>S−</strong> to keep climbing ♡</p>
-
-    <div class="slider-row">
-      <div class="slider-head"><span>Speed <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg33" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#f9dff8"/><stop offset="48%" stop-color="#ffb3fd"/><stop offset="100%" stop-color="#fe40f8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg33)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg33)" stroke="#c400c0" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></span><span><span id="speedPct">10</span>%</span></div>
-      <input type="range" id="speedSlider" min="5.2" max="100" value="10" step="2.4" aria-label="Speed percent">
-      <div class="ticks"><span>Lowest</span><span>Medium</span><span>Fast</span><span>Max</span></div>
-    </div>
-
-    <button class="stop-btn" id="stopBtn">■ &nbsp;STOP</button>
-  </section>
-
-  <!-- PATTERNS -->
-  <section class="card" id="patternCard" aria-labelledby="pat-title">
-    <h2 id="pat-title">Patterns 1–20 ♡</h2>
-    <div class="pattern-grid" id="patternGrid"></div>
-  </section>
+  </details>
 
   <section class="card">
     <details>
@@ -1087,6 +1295,81 @@
       <p class="small" id="copyMsg" style="min-height:20px;margin:8px 0 0"></p>
     </details>
   </section>
+  </div>
+
+  <div id="aboutView" hidden role="tabpanel" aria-labelledby="aboutTab">
+    <section class="card about-card" aria-labelledby="about-title">
+      <h2 id="about-title">Welcome to Skylar's Room!</h2>
+    <p class="operator-copy">Where you get to fuck Skylar in real time and you're in control of how Skylar gets fucked! When you're ready, follow the instructions below and come claim Skylar. Fuck her until she can't think, can't hold back, and loses control completely — make her sissygasm.</p>
+    <p class="operator-copy" style="margin-top:10px">Connect to her machine, pick Bent over or On her back, and fuck her — she's locked, she's ready, and she wants it hard. S+ makes him go faster, S- slows him down, M+ / M- change how he pounds her. Watch her face and her little bubble — she'll tell you exactly how good you're fucking her.</p>
+      <h3>What is this place? ♡</h3>
+      <p>Skylar's Room is a live lobby. Skylar's phone — the <strong>bridge</strong> — runs her machine over Bluetooth and sends her camera and mic out live. Everyone else joins from their own phone or computer with a code: <strong>watchers</strong> see and hear her and watch her move, and the one <strong>controller</strong> also gets the controls below the camera, running her real machine in real time. The Room tab is just the camera and the controls; everything for setting up or joining lives in the <strong>Skylar's lobby</strong> dropdown at the top of it.</p>
+      <h3>Instructions — Skylar, on the bridge phone</h3>
+      <ol class="about-steps">
+        <li>Open the <strong>Skylar's lobby</strong> dropdown and tap <strong>I'm the bridge</strong>. Keep this phone near her, awake, with this page open — it is the bridge for the whole session.</li>
+        <li>Tap <strong>Connect Bluetooth</strong> in the dropdown to connect her machine. This needs Chrome on Android; the badge under the button says whether this browser can do it.</li>
+        <li>Tap <strong>Turn camera + mic on</strong> and frame yourself in the preview under the dropdown. <strong>Flip to rear camera</strong> swaps between selfie and rear camera, and <strong>Mute mic</strong> cuts your sound any time. Nothing is recorded.</li>
+        <li>Set the <strong>controller max speed</strong> and the <strong>lobby length</strong>, then tap <strong>Open lobby</strong>.</li>
+        <li>Send watchers this page's link plus the <strong>watch code</strong>. Send the one controller the watch code <em>and</em> the one-time <strong>controller code</strong>. The dropdown folds itself away once someone is in, so the camera and controls get the whole screen — reopen it any time for the codes and the roster.</li>
+        <li>100% is never on the cap. If the controller asks for it, an approval box pops up: approve and she gets 20 seconds at 100%, then drops back to your cap. Deny and nothing changes.</li>
+        <li>The big red <strong>STOP — END SESSION NOW</strong> button stays on screen the whole session. It stops the machine, cuts the lobby and camera, and kills both codes instantly.</li>
+      </ol>
+      <h3>Instructions — guests, watchers and the controller</h3>
+      <ol class="about-steps">
+        <li>Open the <strong>Skylar's lobby</strong> dropdown and tap <strong>I'm the guest</strong>.</li>
+        <li>Enter the <strong>watch code</strong> Skylar sent you. Add the <strong>controller code</strong> too only if she gave you control — leave it blank to just watch. Your name is optional; it is the name Skylar sees in the lobby.</li>
+        <li>Tap <strong>Enter Skylar's lobby</strong>. The dropdown folds away and her live camera sits right above the controls. Tap <strong>Tap for sound</strong> on the camera to hear her.</li>
+        <li>Watchers see and hear her live and watch her move, with no controls. The controller gets every control under the camera, up to the max speed and clock Skylar set.</li>
+        <li>To ask for more than the cap, the controller taps <strong>Ask for 100% — 20-second burst</strong>. It only happens if Skylar approves it on her phone, and only for 20 seconds.</li>
+      </ol>
+      <h3>The controls ♡</h3>
+      <ul class="about-controls">
+        <li><strong>Power</strong> — the round button puts her machine on standby or off. Nothing moves until Power is on and Play is pressed.</li>
+        <li><strong>Heart Play / Pause</strong> — starts and pauses her movement.</li>
+        <li><strong>S+ / S−</strong> — speed up and down. Hold to keep climbing or dropping. The heart slider under the dial sets the speed directly.</li>
+        <li><strong>M− / M+</strong> — previous and next pattern. The <strong>Patterns 1–20</strong> dropdown under the controls jumps straight to any pattern.</li>
+        <li><strong>Position</strong> — Bent over or On her back. Watch her move in the dropdown under the patterns; her face and speech bubble react to the speed.</li>
+        <li><strong>STOP</strong> — stops her movement straight away. On the bridge phone the big STOP also ends the whole session.</li>
+        <li>The camera follows you: scroll down to any control and the feed pins itself to the top of the screen, so she is always in view while you use it.</li>
+        <li><strong>Lobby chat</strong> — the bar pinned to the bottom of the screen. Watchers and the controller can message Skylar, and she reads and replies from the same bar without leaving the camera or controls. Collapsed it shows the latest message with an unread count; tap it to open the full window. Everyone in the lobby sees the chat, joins and leaves are announced there, and late joiners get the recent messages.</li>
+      </ul>
+      <h3>Codes, connection and privacy</h3>
+      <p>The watch code admits watchers. The controller code admits exactly one controller and is used up the moment they join; a fresh one appears when the controller slot frees up. The PeerJS public service only introduces the browsers to each other — commands, chat messages and the live camera feed then travel over the WebRTC connection between them. The bridge phone enforces the cap, the clock and the STOP, so a guest can never outrun them, and the feed is cut the moment the session ends. Nothing is recorded, and the chat is cleared when the lobby ends.</p>
+      <button class="btn btn-primary" id="backToRoomBtn">Back to the Room ♡</button>
+    </section>
+  </div>
+
+  <!-- LOBBY CHAT: a compact bar pinned to the bottom of the screen so
+       messages are readable without scrolling away from the camera or
+       the controls. Collapsed it shows the latest message and an
+       unread count; tap it to open the window and reply. -->
+  <section class="chat-panel" id="chatPanel" hidden aria-label="Lobby chat">
+    <button class="chat-toggle" id="chatToggle" aria-expanded="false" aria-controls="chatBody">
+      <span class="chat-title">Lobby chat ♡</span>
+      <span class="chat-latest" id="chatLatest">Messages from the lobby appear here ♡</span>
+      <span class="chat-unread" id="chatUnread" hidden>0</span>
+      <span class="chat-chevron" aria-hidden="true">▾</span>
+    </button>
+    <div class="chat-body" id="chatBody" hidden>
+      <div class="chat-messages" id="chatMessages" role="log" aria-live="polite" aria-label="Lobby chat messages">
+        <p class="chat-empty" id="chatEmpty">No messages yet — say hello ♡</p>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input id="chatInput" type="text" maxlength="500" autocomplete="off"
+          placeholder="Join the lobby to chat" aria-label="Chat message" disabled>
+        <button class="btn btn-primary chat-send" id="chatSendBtn" type="submit" disabled>Send</button>
+      </form>
+    </div>
+  </section>
+
+  <div class="burst-box" id="burstBox" hidden role="alertdialog" aria-labelledby="burstText">
+    <p id="burstText">Your controller is asking for 100% for 20 seconds. Approve?</p>
+    <div class="burst-actions">
+      <button class="btn btn-primary" id="burstApproveBtn">Approve 20s at 100% <svg class="inline-lips" viewBox="0 0 64 44" width="24" aria-hidden="true"><defs><radialGradient id="lg31" cx="38%" cy="26%" r="85%"><stop offset="0%" stop-color="#ffb3fd"/><stop offset="48%" stop-color="#fe40f8"/><stop offset="100%" stop-color="#9d00a8"/></radialGradient></defs><path d="M2.5 22C8 12 15 7 21.5 7.8C25.5 8.3 29 11.5 32 13C35 11.5 38.5 8.3 42.5 7.8C49 7 56 12 61.5 22C53 19.2 45.5 18.4 38.8 19.8C35.2 20.5 28.8 20.5 25.2 19.8C18.5 18.4 11 19.2 2.5 22Z" fill="url(#lg31)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.5 23.8C13 21.8 19.5 21.2 25.2 22.2C28.8 22.9 35.2 22.9 38.8 22.2C44.5 21.2 51 21.8 58.5 23.8C56 33.5 45.5 40.5 32 40.5C18.5 40.5 8 33.5 5.5 23.8Z" fill="url(#lg31)" stroke="#9d00a8" stroke-width="1.5" stroke-linejoin="round"/><path d="M15 35C21 38.4 43 38.4 49 35" fill="none" stroke="#47104f" stroke-opacity=".18" stroke-width="2" stroke-linecap="round"/><path d="M21 27.5q.8 3.5.2 6.5M28 28.5q.4 4 0 7.5M36 28.5q-.4 4 0 7.5M43 27.5q-.8 3.5-.2 6.5" fill="none" stroke="#47104f" stroke-opacity=".16" stroke-width="1.4" stroke-linecap="round"/><path d="M20 12q1 2.5 2.5 4M44 12q-1 2.5-2.5 4" fill="none" stroke="#47104f" stroke-opacity=".14" stroke-width="1.3" stroke-linecap="round"/><path d="M4 22.6C12 20.4 18.5 19.8 25.2 21C28.8 21.7 35.2 21.7 38.8 21C45.5 19.8 52 20.4 60 22.6" fill="none" stroke="#47104f" stroke-opacity=".62" stroke-width="1.9" stroke-linecap="round"/><path d="M16.5 32.8C20.5 30.4 27 29.6 31.5 30.8C28 33.2 20.5 34.4 16.5 32.8Z" fill="#ffffff" opacity=".55"/><path d="M15 12.8C17.8 10.4 21.5 9.6 24.5 10.8C21.8 12.8 17.8 13.6 15 12.8Z" fill="#ffffff" opacity=".45"/><ellipse cx="46" cy="13" rx="2.6" ry="1.2" transform="rotate(18 46 13)" fill="#ffffff" opacity=".35"/></svg></button>
+      <button class="btn btn-ghost" id="burstDenyBtn">Not now</button>
+    </div>
+  </div>
+  <button class="big-stop" id="bigStopBtn" hidden>■ STOP — END SESSION NOW</button>
 
   <footer><span style="color:var(--pink1)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span> <span style="color:var(--purple1)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span> <span style="color:var(--pink2)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span> &nbsp;Skylar's waiting — don't keep her waiting&nbsp; <span style="color:var(--purple1)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span> <span style="color:var(--pink2)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span> <span style="color:var(--pink1)"><svg class="foot-heart" viewBox="0 0 34 32" aria-hidden="true"><path d="M17 29.8C10 24.5 3.8 19.6 3.8 12.6C3.8 8 7.2 4.8 11.2 4.8C13.6 4.8 15.8 6.1 17 8.2C18.2 6.1 20.4 4.8 22.8 4.8C26.8 4.8 30.2 8 30.2 12.6C30.2 19.6 24 24.5 17 29.8Z" fill="currentColor" stroke="rgba(71,16,79,.55)" stroke-width="1.4" stroke-linejoin="round"/><path d="M7.5 18.5C9.5 21.5 12.5 24 16 26.5" fill="none" stroke="#ffffff" stroke-opacity=".5" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="10.8" cy="10.2" rx="3.8" ry="2.3" transform="rotate(-24 10.8 10.2)" fill="#fff" opacity=".75"/><circle cx="23.5" cy="9" r="1.1" fill="#fff" opacity=".55"/></svg></span></footer>
 </main>
@@ -1225,6 +1508,7 @@
     $('speedPct').textContent = state.speed;
     if (document.activeElement !== $('speedSlider')) $('speedSlider').value = state.speed;
     $('modeReadout').textContent = state.mode;
+    if ($('patternSummary')) $('patternSummary').textContent = 'Pattern ' + state.mode;
     $('stateReadout').textContent = !state.power ? 'Off' : (state.playing ? 'Playing' : 'Paused');
     $('sessionTime').textContent = 'Session '+fmtTime(state.seconds)+' • '+(!state.power?'Power off':(state.playing?'Playing pattern '+state.mode:'Paused'));
     $('playIcon').innerHTML = state.playing ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5.5v13l11-6.5-11-6.5z"/>';
@@ -1898,10 +2182,9 @@
       setPose(n);
     });
   });
-  // No scroll handler here on purpose: her card is sticky with a constant
-  // height (see .anim-card), so it pins to the top by itself and the page
-  // scrolls freely underneath — nothing resizes or forces the scroll back
-  // up to keep her in view.
+  // No scroll handler here: the camera is what follows the scroll now
+  // (see evaluateCameraPins), and her animation panel is a dropdown
+  // under the controls.
 
   function updateAnimCaption(){
     var cap = $('animCaption');
@@ -2682,10 +2965,37 @@
       (remote.myRole ? ' • You: ' + remote.myRole : '');
   }
 
+  // Last auto-layout key (role + session phase), so the lobby dropdown
+  // and animation panel only fold/unfold on transitions — never on the
+  // per-second countdown refresh, and never against a manual toggle.
+  var lastAutoLayout = null;
   function updateRemoteUI(){
     var bridgeLive = remote.role === 'bridge' && !!remote.peer;
     $('bigStopBtn').hidden = !bridgeLive;
     document.body.classList.toggle('session-live', bridgeLive);
+    document.body.classList.toggle('lobby-live',
+      bridgeLive || (remote.role === 'guest' && remote.guestConnected));
+    // One-screen Room: once a session is actually live (guest joined, or
+    // the first lobby member reached the bridge) the lobby dropdown
+    // folds itself away so the camera and controls get the screen, and
+    // the page returns to the top where they are. While the bridge
+    // lobby is open but empty it stays unfolded for the codes. The
+    // animation panel opens only where there is no camera to watch:
+    // local control, or a watcher. Manual toggles in between stick.
+    var inSession = (remote.role === 'guest' && remote.guestConnected) ||
+      (remote.role === 'bridge' && admittedEntries().length > 0);
+    var layoutPhase = inSession ? 'live' : (bridgeLive ? 'open' : 'setup');
+    var layoutKey = remote.role + ':' + layoutPhase + ':' + (remote.myRole || '');
+    if (layoutKey !== lastAutoLayout){
+      var firstLayout = lastAutoLayout === null;
+      lastAutoLayout = layoutKey;
+      if (!firstLayout){
+        $('lobbyDetails').open = layoutPhase !== 'live';
+        $('animDetails').open = remote.role === 'local' ||
+          (remote.role === 'guest' && remote.myRole === 'watcher' && remote.guestConnected);
+        if (layoutPhase === 'live' && !$('roomView').hidden) window.scrollTo(0, 0);
+      }
+    }
     $('createRoomBtn').disabled = !!remote.peer;
     $('cancelRoomBtn').hidden = !(remote.peer && !remote.lobbyStarted);
     $('capSelect').disabled = !!remote.peer;
@@ -2747,6 +3057,21 @@
     $('soundBtn').hidden = !(remote.role === 'guest' && remote.videoLive && guestHasAudio);
     $('soundBtn').textContent = $('guestVideo').muted ? '🔇 Tap for sound' : '🔊 Sound on';
     $('soundBtn').setAttribute('aria-pressed', $('guestVideo').muted ? 'false' : 'true');
+    // Lobby chat bar: shown for bridge and guest, hidden for local.
+    // Skylar can type once her lobby is open; guests once they are in.
+    var chatVisible = remote.role !== 'local';
+    $('chatPanel').hidden = !chatVisible;
+    document.body.classList.toggle('chat-visible', chatVisible);
+    var canChat = (remote.role === 'bridge' && !!remote.peer) ||
+      (remote.role === 'guest' && remote.guestConnected);
+    $('chatInput').disabled = !canChat;
+    $('chatSendBtn').disabled = !canChat;
+    $('chatInput').placeholder = remote.role === 'bridge'
+      ? (canChat ? 'Reply to the lobby…' : 'Open the lobby to chat')
+      : (canChat ? 'Message Skylar…' : 'Join the lobby to chat');
+    // A camera that just appeared or vanished (role change, camera on/off)
+    // must pin or unpin to match where the page is scrolled to.
+    evaluateCameraPins();
   }
 
   function renderRoster(){
@@ -2816,6 +3141,7 @@
       remoteStatus('Guest mode: enter the watch code Skylar sent you — plus the controller code only if she gave you control. ♡');
       $('videoStatus').textContent = 'Waiting to connect…';
     } else {
+      clearChat();
       remoteStatus('Local control — this phone runs her directly. ♡');
     }
     updateRemoteUI();
@@ -2854,6 +3180,123 @@
     admittedEntries().forEach(function(entry){ sendToEntry(entry, msg); });
   }
   function remoteNotice(text){ sendToController({type:'notice', text:text}); }
+
+  // ---- Lobby text chat ----
+  // Guests (watchers and the controller) send {type:'chat', text} to
+  // the bridge; the bridge stamps it with the sender's admitted name
+  // and role — never a name the sender claims — shows it, keeps it in
+  // the session history for late joiners, and relays it to everyone,
+  // with mine:true only on the sender's own copy. Skylar's replies go
+  // out the same way. Message text is only ever rendered with
+  // textContent, so chat can never inject markup into anyone's page.
+  var chatHistory = []; // bridge only: neutral {name, role, text, system}
+  var chatUnread = 0;
+  var chatExpanded = false;
+  function chatLatestText(msg){
+    return msg.system ? msg.text : (msg.name + ': ' + msg.text);
+  }
+  function appendChat(msg, mine, silent){
+    var box = $('chatMessages');
+    var empty = $('chatEmpty');
+    if (empty) empty.hidden = true;
+    var row = document.createElement('div');
+    row.className = 'chat-msg' + (msg.system ? ' system' : (mine ? ' mine' : ''));
+    if (!msg.system){
+      var name = document.createElement('span');
+      name.className = 'chat-name';
+      name.textContent = msg.name + (msg.role === 'controller' ? ' 🎮' : '');
+      row.appendChild(name);
+    }
+    row.appendChild(document.createTextNode(msg.text));
+    box.appendChild(row);
+    while (box.children.length > 80) box.removeChild(box.children[1] || box.firstChild);
+    $('chatLatest').textContent = chatLatestText(msg);
+    if (!mine && !silent && !chatExpanded){
+      chatUnread++;
+      var badge = $('chatUnread');
+      badge.textContent = chatUnread > 99 ? '99+' : String(chatUnread);
+      badge.hidden = false;
+    }
+    if (chatExpanded) box.scrollTop = box.scrollHeight;
+  }
+  function clearChat(){
+    chatHistory = [];
+    chatUnread = 0;
+    $('chatUnread').hidden = true;
+    $('chatLatest').textContent = 'Messages from the lobby appear here ♡';
+    var box = $('chatMessages');
+    box.innerHTML = '';
+    var empty = document.createElement('p');
+    empty.className = 'chat-empty';
+    empty.id = 'chatEmpty';
+    empty.textContent = 'No messages yet — say hello ♡';
+    box.appendChild(empty);
+  }
+  function setChatExpanded(expanded){
+    chatExpanded = expanded;
+    $('chatBody').hidden = !expanded;
+    $('chatPanel').classList.toggle('expanded', expanded);
+    $('chatToggle').setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    if (expanded){
+      chatUnread = 0;
+      $('chatUnread').hidden = true;
+      var box = $('chatMessages');
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+  $('chatToggle').addEventListener('click', function(){ setChatExpanded(!chatExpanded); });
+  function rememberChat(msg){
+    chatHistory.push({name:msg.name || '', role:msg.role || '', text:msg.text, system:!!msg.system});
+    if (chatHistory.length > 60) chatHistory.splice(0, chatHistory.length - 60);
+  }
+  // Bridge side: a chat message from an admitted guest.
+  function handleGuestChat(msg, entry){
+    if (entry.role !== 'watcher' && entry.role !== 'controller') return;
+    var text = String(msg.text || '').trim().slice(0, 500);
+    if (!text) return;
+    var nowMs = Date.now();
+    if (nowMs - (entry.lastChatAt || 0) < 400) return; // gentle flood guard
+    entry.lastChatAt = nowMs;
+    var out = {type:'chat', name:entry.name, role:entry.role, text:text};
+    appendChat(out, false);
+    rememberChat(out);
+    admittedEntries().forEach(function(e){
+      var copy = {type:'chat', name:out.name, role:out.role, text:out.text, mine:e === entry};
+      sendToEntry(e, copy);
+    });
+  }
+  function chatSystem(text){
+    var msg = {type:'chat', system:true, text:text};
+    appendChat(msg, false);
+    rememberChat(msg);
+    broadcastLobby(msg);
+  }
+  function sendChat(text){
+    text = String(text || '').trim().slice(0, 500);
+    if (!text) return;
+    if (remote.role === 'bridge'){
+      if (!remote.peer) return;
+      var msg = {type:'chat', name:'Skylar', role:'bridge', text:text};
+      appendChat(msg, true);
+      rememberChat(msg);
+      broadcastLobby(msg);
+    } else if (remote.role === 'guest'){
+      if (!remote.conn || !remote.conn.open || !remote.guestConnected){
+        remoteStatus('Join the lobby first, then you can chat with Skylar ♡');
+        return;
+      }
+      try { remote.conn.send({type:'chat', text:text}); }
+      catch (e) { remoteStatus('That message did not reach Skylar — check your connection.'); }
+    }
+  }
+  $('chatForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    var input = $('chatInput');
+    if (!input.value.trim()) return;
+    sendChat(input.value);
+    input.value = '';
+    input.focus();
+  });
 
   function statePayload(){
     var c = controllerEntry();
@@ -3039,7 +3482,7 @@
     }
     var entry = {
       conn:conn, role:'pending', name:'', seq:remote.nextSeq++,
-      mediaConn:null, helloTimer:null, lastWatchNoticeAt:0
+      mediaConn:null, helloTimer:null, lastWatchNoticeAt:0, lastChatAt:0
     };
     remote.conns[conn.peer] = entry;
     entry.helloTimer = setTimeout(function(){
@@ -3096,6 +3539,7 @@
     var welcome = statePayload();
     welcome.type = 'welcome';
     welcome.myRole = role;
+    welcome.chatHistory = chatHistory.slice(-30);
     sendToEntry(entry, welcome);
     remoteStatus(entry.name + ' joined as ' + role + ' ♥ • ' + lobbySummary() + ' • ' +
       fmtCountdown(sessionRemainingMs()) + ' left. Your big STOP ends the lobby instantly.');
@@ -3105,6 +3549,7 @@
     renderRoster();
     updateRemoteUI();
     remoteBroadcastState(true);
+    chatSystem(entry.name + ' joined as ' + role + ' ♡');
   }
 
   function handleBridgeData(msg, entry){
@@ -3138,6 +3583,10 @@
     }
     if (msg.type === 'leave'){
       if (entry.role !== 'pending') removeLobbyPeer(entry.conn.peer, {});
+      return;
+    }
+    if (msg.type === 'chat'){
+      handleGuestChat(msg, entry);
       return;
     }
     if (msg.type === 'cmd'){
@@ -3191,6 +3640,7 @@
     renderRoster();
     updateRemoteUI();
     remoteBroadcastState(true);
+    chatSystem(name + ' left the lobby');
   }
   function promoteToController(peerId){
     var entry = remote.conns[peerId];
@@ -3402,6 +3852,7 @@
     if (stopCam) stopCamera();
     releaseWakeLock();
     stopRemoteTick();
+    clearChat();
     remote.ending = false;
     remoteStatus(reason);
     log(reason);
@@ -3485,6 +3936,17 @@
         remote.joining = false;
         if (remote.joinTimer){ clearTimeout(remote.joinTimer); remote.joinTimer = null; }
         applyRemoteState(msg);
+        clearChat();
+        if (Array.isArray(msg.chatHistory)){
+          msg.chatHistory.slice(-30).forEach(function(m){
+            if (!m || typeof m.text !== 'string') return;
+            appendChat({
+              name:String(m.name || '').slice(0, 24),
+              role:['bridge','watcher','controller'].indexOf(m.role) >= 0 ? m.role : '',
+              text:m.text.slice(0, 500), system:!!m.system
+            }, false, true);
+          });
+        }
         remoteStatus(remote.myRole === 'controller'
           ? 'You are the controller 🎮 — watch her live above, control her below, up to ' + remote.cap +
             '% while the clock runs. 100% only if Skylar approves your burst request.'
@@ -3507,6 +3969,15 @@
         break;
       case 'notice':
         remoteStatus(msg.text || '');
+        break;
+      case 'chat':
+        if (typeof msg.text === 'string' && msg.text){
+          appendChat({
+            name:String(msg.name || '').slice(0, 24),
+            role:['bridge','watcher','controller'].indexOf(msg.role) >= 0 ? msg.role : '',
+            text:msg.text.slice(0, 500), system:!!msg.system
+          }, !!msg.mine);
+        }
         break;
       case 'burstPending':
         remote.burstPendingGuest = true;
@@ -3558,6 +4029,7 @@
     }
     state.power = false; state.playing = false; stopTimer(); resetSpeedToStart();
     stopRemoteTick();
+    clearChat();
     remoteStatus(reason);
     log(reason);
     updateRemoteUI();
@@ -3577,6 +4049,9 @@
     if (!video.videoWidth || !video.videoHeight) return;
     frame.style.setProperty(varName, String(video.videoWidth / video.videoHeight));
     frame.style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+    // A new aspect ratio (camera flip, rotation) changes the camera's
+    // in-flow height, so re-measure its slot before it pins again.
+    refreshCameraPins();
   }
   ['loadedmetadata', 'resize'].forEach(function(evt){
     $('guestVideo').addEventListener(evt, function(){
@@ -3586,6 +4061,80 @@
       fitVideoFrame($('cameraPreview'), $('cameraPreviewBox'), '--preview-ar');
     });
   });
+  // ---- Camera follows the scroll ----
+  // Both cameras (the guest's live feed and the bridge phone's own
+  // preview) pin to the top of the screen once they have scrolled off
+  // it, at a capped height (see .camera-slot.is-pinned in the CSS), so
+  // the camera and the controls are always on the same screen. The slot
+  // each camera sits in keeps its exact in-flow height while pinned, so
+  // the document height never changes and the scroll position is never
+  // yanked around. Scrolling back up to the slot unpins the camera into
+  // its full-size place in the page. The same video element is pinned —
+  // the stream is never moved or re-attached, so the feed never blips.
+  var cameraPins = [
+    {slot:$('videoSlot'), card:$('videoCard')},
+    {slot:$('cameraPreviewSlot'), card:$('cameraPreviewBox')}
+  ];
+  function evaluateCameraPins(){
+    if (typeof cameraPins === 'undefined' || !cameraPins) return;
+    var anyPinned = false;
+    cameraPins.forEach(function(pin){
+      if (!pin.slot || !pin.card) return;
+      var pinned = pin.slot.classList.contains('is-pinned');
+      var visible = !pin.card.hidden && pin.slot.offsetHeight > 0;
+      var shouldPin = visible && pin.slot.getBoundingClientRect().bottom <= 0;
+      if (shouldPin && !pinned){
+        pin.slot.style.height = pin.slot.offsetHeight + 'px';
+        pin.slot.classList.add('is-pinned');
+        pinned = true;
+      } else if (!shouldPin && pinned){
+        pin.slot.classList.remove('is-pinned');
+        pin.slot.style.height = '';
+        pinned = false;
+      }
+      if (pinned) anyPinned = true;
+    });
+    document.body.classList.toggle('camera-pinned', anyPinned);
+  }
+  // Re-measure from scratch (resize, rotation, camera flip): unpin and
+  // re-pin within the same frame, so nothing paints in between and the
+  // slot height always matches the camera's current in-flow size.
+  function refreshCameraPins(){
+    if (typeof cameraPins === 'undefined' || !cameraPins) return;
+    cameraPins.forEach(function(pin){
+      if (!pin.slot) return;
+      pin.slot.classList.remove('is-pinned');
+      pin.slot.style.height = '';
+    });
+    evaluateCameraPins();
+  }
+  window.addEventListener('scroll', evaluateCameraPins, {passive:true});
+  window.addEventListener('resize', refreshCameraPins);
+  evaluateCameraPins();
+  // ---- Room / About & instructions tabs ----
+  // Two pages in one artifact: the Room (camera + controls) and About.
+  // Switching only shows/hides the views — streams, connections and the
+  // machine state all keep running, the big STOP and burst approval
+  // stay on screen either way, and each page keeps its scroll place.
+  var currentView = 'room';
+  var viewScroll = {room:0, about:0};
+  function showView(name){
+    if (name === currentView) return;
+    viewScroll[currentView] = window.scrollY || 0;
+    currentView = name;
+    $('roomView').hidden = name !== 'room';
+    $('aboutView').hidden = name !== 'about';
+    $('roomTab').classList.toggle('active', name === 'room');
+    $('aboutTab').classList.toggle('active', name === 'about');
+    $('roomTab').setAttribute('aria-selected', name === 'room' ? 'true' : 'false');
+    $('aboutTab').setAttribute('aria-selected', name === 'about' ? 'true' : 'false');
+    document.body.classList.toggle('about-mode', name === 'about');
+    window.scrollTo(0, viewScroll[name] || 0);
+    evaluateCameraPins();
+  }
+  $('roomTab').addEventListener('click', function(){ showView('room'); });
+  $('aboutTab').addEventListener('click', function(){ showView('about'); });
+  $('backToRoomBtn').addEventListener('click', function(){ showView('room'); });
   function cameraName(facing){
     return facing === 'environment' ? 'rear camera (the one facing away from you)' : 'selfie camera';
   }
@@ -3804,6 +4353,12 @@
       if (seq === remote.cameraRequestSeq){
         remote.cameraSwitching = false;
         updateRemoteUI();
+        // The preview lives under the lobby dropdown now, so bring it
+        // into view for framing when the camera first comes on (not on
+        // a flip, when she is already looking at it).
+        if (remote.cameraStream && !isFlip && !$('roomView').hidden){
+          $('cameraPreviewSlot').scrollIntoView({block:'start'});
+        }
       }
     });
   }
